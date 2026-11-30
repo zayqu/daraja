@@ -1,6 +1,13 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 27 November 2026
+Last updated: 30 November 2026
+
+## Sandbox billing package specification (30 November 2026)
+
+- Workstream E preparation only: `docs/BILLING-PAYPAL-SANDBOX-PACKAGES.md` maps the existing featured-job and candidate-extra prices to a versioned provider-neutral billing contract. New employer subscription pricing and feature limits remain unapproved.
+- User reports a Tanzania-registered PayPal business account that can receive payments; PayPal REST subscription eligibility, select-partner onboarding, supported settlement currencies and sandbox API permissions require account-specific verification. TZS is not in PayPal's documented REST supported-currency list, so no TZS PayPal checkout or automatic USD conversion is configured.
+- Coordinates with draft billing PR #74 and AzamPay PR #226; no parallel payment code, schema change, environment secret, provider plan, test charge, production migration, or live billing change. The document supplies acceptance gates and sandbox scenarios for a future reviewed implementation.
+- Evidence: authoritative PayPal Developer API/integration/currency/webhook docs checked 30 November 2026; repository owner and conflicts inspected. This documentation-only branch has not run code tests or built a deployment.
 
 
 

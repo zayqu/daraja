@@ -1,4 +1,4 @@
-# Daraja billing: PayPal, Selcom and AzamPay sandbox/package specification
+# Daraja billing: PayPal, Selcom, AzamPay and Vodacom M-Pesa sandbox/package specification
 
 Status: **proposed, documentation only — 30 November 2026**  
 Workstream: E — Payments and billing  
@@ -40,7 +40,7 @@ Target separation:
 
 1. **Product catalogue / price versions** — package identity, term, exact currency, integer-minor-unit or decimal-safe amount, tax basis, published status, effective dates, feature limits.
 2. **Billing intent / invoice** — authenticated buyer / employer ownership, agreed snapshot of package+price, environment, amount+currency, idempotency key, provider, provider references and expiry; no browser-trusted price or user ID.
-3. **Provider adapter** — provider-specific create/get/cancel/suspend subscription and checkout operations; server-only credentials; sandbox base URL; strict allowlisted host; timeouts and bounded errors. PayPal, Selcom and AzamPay are adapters to the **same billing owner**, not overlapping billing systems.
+3. **Provider adapter** — provider-specific create/get/cancel/suspend subscription and checkout operations; server-only credentials; sandbox base URL; strict allowlisted host; timeouts and bounded errors. PayPal, Selcom, AzamPay and Vodacom M-Pesa are adapters to the **same billing owner**, not overlapping billing systems.
 4. **Verified webhook inbox / reconciliation** — authenticated webhook signature (PayPal verify-webhook-signature), event ID deduplication, provider resource lookup, immutable event evidence, idempotent transition and reconciliation jobs. Use exact expected merchant, provider account, currency, amount, plan, buyer and environment.
 5. **Entitlement projection** — authoritative access derived from paid invoice / trial policy / effective term and current verification status, not from a client return URL or a raw `ACTIVE` string. Recompute/revoke on refund, reversal, chargeback, cancellation or expiration as policy requires.
 6. **Audit and account erasure** — record privileged adjustments; include new ownership in existing export/deletion owners; retain lawful payment evidence only under privacy-minimised, opaque deletion references.
@@ -117,7 +117,40 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 6. Review interaction with draft #226: determine which local gateway becomes primary for one-time featured bookings; **do not connect two providers to the same booking attempt** or duplicate settlement in two ledgers.
 7. Only after owner approval and isolated sandbox evidence may the canonical billing PR add a Selcom adapter, secured webhook endpoint and audited entitlement projection. No production migration or real charge in the current draft.
 
-## 6. Safety gates
+## 6. Vodacom M-Pesa Tanzania — direct C2B provider readiness (not connected)
+
+Owner-supplied developer reference: https://openapiportal.m-pesa.com/getting-started/dev#SupportandDocumentation
+
+**Documentation access limitation (30 November 2026):** this exact portal URL renders a JavaScript-required shell to unauthenticated web retrieval. The following verified points come from the official M-Pesa Business information site, not from authenticated portal API schema screens:
+- https://business.m-pesa.com/developers/ describes C2B payments, reversals, transaction-status queries, application management, registered API keys/public keys, organisation linking, testing in an isolated sandbox, and formal validation before production.
+- https://business.m-pesa.com/vodacom-tanzania/business-onboarding-tanzania/ outlines Tanzania business KYC and contract, organisation registration, a unique shortcode (6 or 7 digits), then developer registration, product selection, M-Pesa team approval, sandbox and organisation end-to-end testing before go-live.
+
+### Scope and strategic position
+
+- This is **Vodacom M-Pesa OpenAPI for Tanzania**, distinct from Safaricom's Kenya-specific Daraja API and distinct from a Selcom or AzamPay payment routed over M-Pesa rails. Do not reuse credentials, request signatures, endpoints or country codes across them.
+- Direct M-Pesa is a **future TZS mobile-money collections adapter**. Existing manual M-Pesa payment on `/advertise` remains canonical until a provider checkout is explicitly approved.
+- Selcom and AzamPay may already accept payments from M-Pesa wallets through their own aggregator contracts. Do not create simultaneous direct-M-Pesa and aggregator attempts for the **same** invoice, booking or idempotency key. Select one provider per attempt; record the underlying wallet/network separately from the contracted provider.
+- Do not add recurring M-Pesa debits or direct-debit enrolment simply because C2B is available. Automatic renewal requires separate approved Direct Debit product entitlement, explicit payer mandate/consent, cancellation/revocation flow, supported merchant account and isolated testing. If unavailable, use explicit customer-initiated renewal instead.
+
+### Future direct adapter contract
+
+- `createCollection(intent)`: only after authenticated user/employer ownership, approved and fixed TZS amount, one provider per attempt, valid merchant shortcode, allowed wallet identifier, rate limiting and a saved pending intent. Credentials remain server-side. No caller-supplied monetary amount or privileged reference.
+- `queryCollectionStatus(intent)`: authenticated API status query matching the saved merchant, environment, internal and provider references and amount/currency. Never conflate request acknowledgement with settled payment, and never grant access solely from a mobile prompt or front-end redirect.
+- `handleCollectionNotification(event)`: use the verified merchant-specific authentication/callback contract provided after onboarding. Deduplicate events, ensure retry/replay safety, reconcile authoritative status, then hand off to the single billing settlement owner. Unknown, timed-out, unmatched or contradictory responses require retry/manual review.
+- `reverseOrRefund(payment)`: only authorised by reviewed rules, with provider reversal and customer-balance evidence, audit and entitlement consequences. Payment callbacks may arrive out of order. Never overwrite a verified reversal with a delayed success event.
+- User experience: display clear TZS amount and business/merchant name, mobile approval expectations, possible timeout, status pending, cancellation and accessible retry. Keep payment-flow messages in EN/SW with no promise of guaranteed success.
+
+### Direct M-Pesa readiness gates
+
+1. Obtain a genuine **Tanzania** M-Pesa merchant organisation / shortcode and verify the required registration, business KYC, contracts and authorised merchant users.
+2. Create a developer organisation/application with C2B products authorised by M-Pesa. Obtain **sandbox-only** API key, public key, service-provider code, correct Tanzanian market identifiers, approved API endpoints and test mobile numbers from the portal. Do not copy credentials, assumed demo shortcodes, unverified endpoint paths or keys from third-party tutorials.
+3. Confirm the exact authentication/session-key protocol, asynchronous response/callback shape, transaction status mapping, signing/transport protection, transaction lookup and reversal contract using authenticated portal documentation and official test vectors.
+4. Confirm customer charges, merchant fees, transaction limits, currency, reconciliation timing, withholding/taxes, settlement and refund/dispute responsibilities.
+5. Use an isolated test database and simulate valid/invalid payments, duplicate callbacks, unavailable network, delayed approval, wrong phone/account/amount, status mismatch, reversals and consent failures. No real users or live collections.
+6. Reconcile this adapter with billing foundation PR #74, AzamPay draft PR #226, Selcom offline draft PR #254, and the package specification in this PR **before** creating any additional checkout route or migration.
+7. Real payments stay **off**. Production go-live requires M-Pesa's review/approval, an owner-approved price/plan, legal/operational sign-off, a fresh Neon restore point for any migration and explicit Daraja deployment authorisation.
+
+## 7. Safety gates
 
 - **Off by default.** All checkout controls, routes and provider callbacks must be unavailable to users unless sandbox flags, test merchant credentials and a test-only data store are configured. Production must fail closed even if flags are accidentally set.
 - No payments on a real account, no user emails, no actual subscriptions, no live webhooks and no production Neon migration in this preparation batch.
@@ -125,7 +158,7 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 - No raw card/CVV storage, no subscription activation from redirects, no direct writes to the legacy Float `Payment.amount`, and no false escrow or payment-guarantee claims.
 - Never switch on `candidate.paidExtras` or change the existing featured job booking until its replacement has been approved and reconciled.
 
-## 7. Existing workstream integration and order
+## 8. Existing workstream integration and order
 
 **Avoid simultaneous schema or billing-owner edits.**
 
@@ -134,9 +167,9 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 - Treat current master `Subscription` / `Payment` as legacy placeholders. A new billing schema must be an additive, reviewed, coherent change; plan how to migrate/deidentify historical records and update existing account export/deletion in that same workstream.
 - This document is the **shared contract** to reconcile #74 and #226 and stage a Selcom adapter, not a third competing billing implementation. Start coding only after selecting the canonical owner and reconciling those PRs. Keep prices/entitlements stable through the migration.
 
-## 8. Explicit approval gates
+## 9. Explicit approval gates
 
-1. **Merchant capability:** account-level PayPal Subscriptions REST permission and supported settlement/billing currencies confirmed (receiving generic payments or seeing Create Plan is not enough); separately, Selcom Checkout merchant access, true sandbox URL, settlement and signing contract confirmed.
+1. **Merchant capability:** account-level PayPal Subscriptions REST permission and supported settlement/billing currencies confirmed (receiving generic payments or seeing Create Plan is not enough); separately, Selcom Checkout merchant access, true sandbox URL, settlement and signing contract, and direct Tanzania M-Pesa organisation/C2B API entitlement confirmed.
 2. **Commercial:** Basic/Pro feature matrix, per-term prices, taxes, renewal dates, cancellation/refund policy, invoices/receipts, paid-period access and trial policy approved.
 3. **Security:** test merchant/credentials, isolated sandbox DB, verify signatures, ownership/idempotency tests and account erasure reviewed.
 4. **Schema:** migration plan/restore point and coordinated PR owner approved before touching production.
@@ -169,6 +202,9 @@ The operator supplied these official reference roots:
 - PayPal subscription webhook events: https://developer.paypal.com/docs/subscriptions/reference/webhooks/
 - PayPal webhook verification: https://developer.paypal.com/api/rest/webhooks/rest/
 - Selcom Tanzania Checkout API, signed requests, status and webhooks: https://developers.selcommobile.com/
+- Vodacom M-Pesa developer portal supplied by owner (authenticated API screens not verified): https://openapiportal.m-pesa.com/getting-started/dev#SupportandDocumentation
+- Official M-Pesa business developer and sandbox overview: https://business.m-pesa.com/developers/
+- Official M-Pesa Tanzania business onboarding: https://business.m-pesa.com/vodacom-tanzania/business-onboarding-tanzania/
 - PayPal maintained REST OpenAPI specifications: https://github.com/paypal/paypal-rest-api-specifications/tree/main/openapi
 - PayPal official JavaScript SDK loader (browser-only): https://github.com/paypal/paypal-js
 - Distinct Selcom Business API reference (not a Checkout sandbox): https://developer.selcom.business/

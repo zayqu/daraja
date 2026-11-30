@@ -2,6 +2,13 @@
 
 Last updated: 30 November 2026
 
+## Daraja Payments internal API formal planning pack (1 December 2026)
+
+- Owner confirmed **first-party platforms only**; no external merchant public gateway. Draft PR #253 now contains four reviewed-for-internal-consistency planning deliverables in `docs/payments/`: `SRS.md`, `PROVIDER-EVALUATION.md`, `SYSTEM-ARCHITECTURE.md` and `DEVELOPMENT-ROADMAP.md`.
+- Requirements include server-to-server multi-app tenancy, invoice/payment attempts, price snapshots, signature-verified idempotent settlement, ledger, callbacks, retention and operations; all live billing remains off. Provider comparison leaves gaps unscored until written merchant evidence. Roadmap gates require legal/security and owner approvals before implementation/release.
+- Accounting clarification: TZS ISO minor units are **cents** (100 cents per shilling). Internal `amountMinor` for TZS 30,000 equals **3,000,000**, while local provider requests may specify **30,000 whole shillings**. This exact conversion must be tested; earlier planning references to whole TZS do not redefine `amountMinor`.
+- No code, payment provider traffic, merchant account change, database migration, new live subscription price or production deployment. Validation is document readback and consistency checks, not runtime tests or official merchant approval.
+
 ## Sandbox billing package specification (30 November 2026)
 
 - Completed a source-graded audit of all six Tanzania mobile-money operators and formal engineering delivery gates: `docs/PAYMENTS-TANZANIA-NETWORK-AUDIT-SDLC.md`. Direct API programmes verified for Vodacom M-Pesa and Airtel; Yas confirms an online-payment API but has not exposed a verified programmable cross-network Checkout spec; HaloPesa/T-Pesa/AzamPesa direct public APIs are unverified. Compared aggregator fallback, licensing, merchant RFI, project stages and conditional staffing estimates. Research only; no network or provider transactions and no production code/schema changes.

@@ -142,6 +142,25 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 4. **Schema:** migration plan/restore point and coordinated PR owner approved before touching production.
 5. **Launch:** independent sandbox sign-off, accessibility/Swahili review, production configuration, payment legal/compliance review and explicit owner authorization before charging users.
 
+## Provider source review — Selcom introduction and PayPal GitHub (30 November 2026)
+
+The operator supplied these official reference roots:
+- Selcom Developers: https://developers.selcommobile.com/#introduction
+- PayPal GitHub organisation: https://github.com/paypal
+
+**Selcom's canonical Checkout interface** is documented under that site's `Checkout API` navigation, not the generic C2B / Utility Payments / POS or International Money Transfer sections. The relevant Checkout contract is:
+- `POST /v1/checkout/create-order` (hosted/full checkout) and `POST /v1/checkout/create-order-minimal` (minimal checkout, not card payments).
+- `GET /v1/checkout/order-status?order_id={order_id}`, which returns top-level API `result` / `resultcode` and a `data` array whose `payment_status` determines whether the order is `PENDING`, `COMPLETED`, `CANCELLED`, `USERCANCELLED`, `REJECTED` or `INPROGRESS`. Completed records provide `transid` and gateway `reference`. The top-level `result=SUCCESS` alone only means order status was fetched.
+- Checkout callback docs show `Authorization`, `Digest-Method`, `Digest`, `Timestamp` and `Signed-Fields`. **Documentation sample anomaly:** the displayed curl JSON repeats the `reference` property and misspells `resulcode` once; the table alternates `COMPLETE` and `COMPLETED`. Do not implement signature canonicalisation or payment-state normalization from these inconsistent examples. Require an official signed test vector / merchant-confirmed contract, and fail closed on unknown statuses.
+- The official Node.js client is linked in Selcom's own Client Packages section and installed as `selcom-apigw-client` according to the docs. This is a *research reference only*; inspect release/update history, dependencies and crypto behaviour before selecting it. The documentation's illustrative `example.com` base URL and sample API keys are **not real sandbox credentials**.
+- Selcom docs state Checkout success webhooks are for successful transactions; reconciliation via authenticated `order-status` is necessary to observe pending, rejected, cancellation and missed notification cases. Never infer that absence of callback means non-payment.
+
+**PayPal's maintained GitHub sources** (examined through the GitHub connector) distinguish server API contracts from browser helpers:
+- https://github.com/paypal/paypal-rest-api-specifications/tree/main/openapi contains `billing_subscriptions_v1.json`, `catalogs_products_v1.json`, `notifications_webhooks_v1.json`, `checkout_orders_v2.json` and related REST definitions. The subscription, catalog and notifications specs are the baseline for a server-side adapter; verify each endpoint against current PayPal Developer documentation and merchant permissions.
+- https://github.com/paypal/paypal-js is the official JavaScript **browser loader / TypeScript types**, including `@paypal/paypal-js` and `@paypal/react-paypal-js`. It is **not** a substitute for server-only access token handling, signed webhook verification or verified subscription/payment reconciliation. Do not install a browser button just because the merchant dashboard shows Create Plan.
+- A private PayPal merchant dashboard screenshot showed an accessible subscription plan creation screen, not a verified sandbox REST subscription lifecycle. Confirm capabilities with a *sandbox-only* merchant token and official support before enabling any plan.
+- These references do not authorize live billing, a USD/TZS conversion, new employer prices, a DB migration, or payment-provider secrets.
+
 ## References (verified 30 November 2026)
 
 - PayPal Subscriptions overview: https://developer.paypal.com/platforms/subscriptions/
@@ -150,5 +169,7 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 - PayPal subscription webhook events: https://developer.paypal.com/docs/subscriptions/reference/webhooks/
 - PayPal webhook verification: https://developer.paypal.com/api/rest/webhooks/rest/
 - Selcom Tanzania Checkout API, signed requests, status and webhooks: https://developers.selcommobile.com/
+- PayPal maintained REST OpenAPI specifications: https://github.com/paypal/paypal-rest-api-specifications/tree/main/openapi
+- PayPal official JavaScript SDK loader (browser-only): https://github.com/paypal/paypal-js
 - Distinct Selcom Business API reference (not a Checkout sandbox): https://developer.selcom.business/
 - Daraja repository: `PRODUCT.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DECISIONS.md` (D-036/D-043), `prisma/schema.prisma`, `lib/features.js`, `app/advertise/page.js`, `WORKSTREAMS.md`.

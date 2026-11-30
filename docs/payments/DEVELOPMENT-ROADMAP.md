@@ -83,7 +83,7 @@ Additional direct wallet adapters are separately justified on coverage, fee and 
 | --- | --- | --- |
 | No cross-app invoice/status/keys leakage | FR-001/002, NFR-002 | M3 |
 | Concurrent same-key requests create one attempt; mismatched payload conflicts | FR-005 | M3 |
-| All amounts exact, TZS not divided by 100 | FR-003/004, NFR-003 | M3 |
+| All amounts exact: TZS 30,000 = 3,000,000 ISO minor units internally, and exactly 30,000 whole shillings at a provider boundary requiring that unit | FR-003/004, NFR-003 | M3 |
 | Bad signature / replay / wrong merchant, amount, currency never pays | FR-008, NFR-001 | M3/M4 |
 | Paid cannot follow only a redirect or status lookup ACK | FR-006/008 | M3/M4 |
 | Provider outage, callback loss and out-of-order events reconcile | FR-009/010, NFR-005 | M3/M4 |

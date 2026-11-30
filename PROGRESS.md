@@ -4,6 +4,8 @@ Last updated: 30 November 2026
 
 ## Sandbox billing package specification (30 November 2026)
 
+- Direct **Vodacom M-Pesa Tanzania** was added as a future fourth provider after the owner supplied the OpenAPI developer link. The official M-Pesa Business docs support C2B, status query, reversal, sandbox testing and business organisation/shortcode approval; the exact JS portal API screens were not inspectable unauthenticated. No direct adapter, credentials, gateway transactions, callback, migrations or live payment activation. Aggregator M-Pesa payments (Selcom/AzamPay) must not be mistaken for or duplicated with a direct M-Pesa integration.
+
 - Workstream E preparation only: `docs/BILLING-PAYPAL-SANDBOX-PACKAGES.md` maps the existing featured-job and candidate-extra prices to a versioned provider-neutral billing contract. New employer subscription pricing and feature limits remain unapproved.
 - User reports a Tanzania-registered PayPal business account that can receive payments; PayPal REST subscription eligibility, select-partner onboarding, supported settlement currencies and sandbox API permissions require account-specific verification. TZS is not in PayPal's documented REST supported-currency list, so no TZS PayPal checkout or automatic USD conversion is configured.
 - Coordinates with draft billing PR #74 and AzamPay PR #226; no parallel payment code, schema change, environment secret, provider plan, test charge, production migration, or live billing change.

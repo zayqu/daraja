@@ -1,4 +1,4 @@
-# Daraja billing: PayPal sandbox and package specification
+# Daraja billing: PayPal, Selcom and AzamPay sandbox/package specification
 
 Status: **proposed, documentation only — 30 November 2026**  
 Workstream: E — Payments and billing  
@@ -6,7 +6,7 @@ Owner: Daraja billing domain. No live checkout, provider registration, schema mi
 
 ## 1. Decision and current evidence
 
-- The operator reports a Tanzania-registered PayPal business account that can receive money. **Receiving payments is user-reported, not independently verified for the Subscriptions REST API.** Do not infer recurring-billing API eligibility, currency availability, business verification or settlement terms from the ability to receive a normal payment.
+- The operator reports a Tanzania-registered PayPal business account that can receive money. Screenshots show the business dashboard, the Subscriptions menu and a `Create Plan` control, with no existing plans visible. **The UI proves the plan-creation interface is exposed, not that the Subscriptions REST API, production recurring collection or settlement is enabled.** Do not infer recurring-billing API eligibility, currency availability, business verification or settlement terms from the ability to receive a normal payment.
 - PayPal supports subscription products, plans and lifecycle webhooks, but the October 2026 integration guidance says the described integration is available to select partners and may require onboarding / a BN code. Confirm this merchant's eligibility in **Sandbox**, with PayPal, before any plan or button is enabled.
 - **TZS is not listed** in PayPal's published REST supported-currency list (as checked 30 November 2026). Do not send `TZS` to PayPal as if supported and do not silently relabel TZS figures as USD. USD may be evaluated only as a **separately quoted, owner-approved price** with explicit conversion/disclosure, currency, taxes and refund handling.
 - The current repo's legacy `Subscription` and `Payment` Prisma models are not reliable for recurring collection: `Payment.amount` is `Float`; subscription lacks provider identifiers, renewal and failure states. Do not extend Float accounting. This spec introduces **no schema change**.
@@ -40,7 +40,7 @@ Target separation:
 
 1. **Product catalogue / price versions** — package identity, term, exact currency, integer-minor-unit or decimal-safe amount, tax basis, published status, effective dates, feature limits.
 2. **Billing intent / invoice** — authenticated buyer / employer ownership, agreed snapshot of package+price, environment, amount+currency, idempotency key, provider, provider references and expiry; no browser-trusted price or user ID.
-3. **Provider adapter** — provider-specific create/get/cancel/suspend subscription and checkout operations; server-only credentials; sandbox base URL; strict allowlisted host; timeouts and bounded errors. PayPal and AzamPay are adapters to the **same billing owner**, not overlapping billing systems.
+3. **Provider adapter** — provider-specific create/get/cancel/suspend subscription and checkout operations; server-only credentials; sandbox base URL; strict allowlisted host; timeouts and bounded errors. PayPal, Selcom and AzamPay are adapters to the **same billing owner**, not overlapping billing systems.
 4. **Verified webhook inbox / reconciliation** — authenticated webhook signature (PayPal verify-webhook-signature), event ID deduplication, provider resource lookup, immutable event evidence, idempotent transition and reconciliation jobs. Use exact expected merchant, provider account, currency, amount, plan, buyer and environment.
 5. **Entitlement projection** — authoritative access derived from paid invoice / trial policy / effective term and current verification status, not from a client return URL or a raw `ACTIVE` string. Recompute/revoke on refund, reversal, chargeback, cancellation or expiration as policy requires.
 6. **Audit and account erasure** — record privileged adjustments; include new ownership in existing export/deletion owners; retain lawful payment evidence only under privacy-minimised, opaque deletion references.
@@ -73,7 +73,51 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 5. Reconcile each provider resource with internal invoice/entitlement state and verify every record belongs to the expected sandbox tenant/user and plan version.
 6. Verify account cancellation, data export/deletion, retry exhaustion, admin adjustment audit, alerts and a rollback that leaves paid historical evidence intact.
 
-## 5. Safety gates
+## 5. Selcom Tanzania — future provider readiness (not connected)
+
+**Approved scope from owner:** prepare for future Selcom integration alongside PayPal and AzamPay; no Selcom merchant account, credentials, live transaction or production switch is authorised in this batch.
+
+### Verified documentation (30 November 2026)
+
+- The Tanzania **Selcom Developers** documentation at https://developers.selcommobile.com/ describes a Checkout API supporting card and mobile-money payments. Its **Create Order Minimal** endpoint is `POST /v1/checkout/create-order-minimal` and explicitly accepts `currency: TZS` or `USD`; it states that minimal orders are **not for card payments**. Standard `POST /v1/checkout/create-order` is the hosted full-checkout option for card/mobile payment methods. Treat the choice as a provider capability, not a universal checkout flag.
+- `GET /v1/checkout/order-status?order_id=...` returns the provider payment status, amount and transaction reference. Distinguish an HTTP/API request with `result: SUCCESS` (successful status lookup) from the **actual order's `payment_status: COMPLETED`**. Failure, pending, in progress, cancellation and unknown cases must never grant an entitlement.
+- Selcom describes headers `Authorization: SELCOM ...`, `Timestamp`, `Digest-Method`, `Digest`, and `Signed-Fields`. Requests use signed fields and HMAC or RSA as documented. Payment callbacks include a signed payload with order and transaction identifiers. **Verify callbacks using the confirmed merchant contract, then reconcile with the order-status endpoint**; do not trust a redirect or an unauthenticated callback.
+- The Selcom Checkout docs describe stored-card/on-demand recurring card payments, but that **does not establish automatic recurring mobile-money collection**, merchant entitlement, customer consent or available sandbox simulation. Recurring/card-token use requires separate Selcom commercial and compliance approval. No charging a stored instrument by cron by default.
+- Be careful not to confuse `https://developers.selcommobile.com/` (Tanzania Checkout reference) with other similarly named Selcom products or regional providers whose APIs, environments and webhook signatures differ.
+- Public documentation reviewed does **not establish a reliable Tanzania Checkout sandbox base URL or test-account entitlement**. The separate `developer.selcom.business` portal documents a different Business API for transfers; its `sandbox.selcom.business` hostname must **not** be assumed to be the Checkout sandbox. Request exact Checkout credentials, sandbox URL, endpoint set, callback signing format and test cards/mobile-money fixtures from Selcom before any outbound API call.
+
+### Proposed provider capability matrix
+
+| Capability | PayPal | Selcom Checkout (Tanzania) | AzamPay (existing draft #226) |
+| --- | --- | --- | --- |
+| Preferred role | International recurring subscriptions if merchant API eligible | TZS hosted checkout, mobile money and cards after onboarding | TZS featured vacancy payment as developed in #226 |
+| TZS checkout | Not listed in PayPal REST currencies | Documented for Checkout | Confirm per existing AzamPay contract |
+| Recurring billing | Subscription API, eligibility gate | Stored-card/on-demand described; automatic recurring contract and consent **unverified** | Not assumed |
+| Provider references | Product/plan/subscription/payment IDs | Order ID + provider transaction/reference | Booking/attempt + verified provider transaction reference |
+| Settlement verification | PayPal event verification plus resource lookup | Signed callback + order-status query | RSA-signed callback + contract-specific checks |
+| Sandbox readiness | No tested merchant API access | No confirmed Checkout sandbox account/base URL | See #226 staging gates |
+| Live charges | **OFF** | **OFF** | **OFF** |
+
+### Selcom adapter contract for the canonical billing owner
+
+- Use a single internal `billingIntent` with `provider="selcom"`, `environment="sandbox"`, `orderId`, immutable approved amount/currency (TZS), owner identity, idempotency key, expected merchant and expiry. Preserve exact provider responses only in a bounded, secrets-redacted private event store.
+- `createCheckout(intent)` chooses full hosted checkout or mobile-money-only minimal order **only according to the authenticated customer flow and approved Selcom configuration**. Build the signed request server-side; never send the API secret or HMAC material to a browser, and never accept client-posted price, employer ID or callback host.
+- `getPaymentStatus(intent)` verifies the returned `order_id`, amount, currency, merchant and `payment_status`, with provider API-level `result` treated separately. Require confirmed `COMPLETED` and matching provider transaction reference before marking an invoice paid.
+- `handleWebhook(event)` first authenticates the raw request with the merchant-confirmed signing specification and replay window, then deduplicates the event/transaction reference and performs authoritative status reconciliation. A timeout, failed status lookup or contradictory event stays `UNKNOWN/PENDING` for retry or manual review; fail closed.
+- A one-time Selcom payment **must not** turn into a renewable subscription simply because an account was charged. Implement recurring only after approved consent, stored-card token scope, merchant eligibility, renewal notice, cancellation and refund paths are documented and tested.
+- Isolate provider IDs and credentials per merchant and environment, keep callbacks on explicitly allowlisted HTTPS origins, enforce bounded retries, and provide a dedicated disable switch. No public checkout links in this preparation batch.
+
+### Selcom onboarding and acceptance checklist
+
+1. Obtain Selcom Tanzania merchant Checkout agreement, merchant/vendor ID, capabilities (cards and specific wallets), fee/settlement schedule, applicable taxes and supported currencies.
+2. Confirm whether Selcom offers **an isolated Checkout sandbox**, test credentials, simulator, allowed endpoints and webhook test deliveries. Until confirmed, keep integration in mocked-contract testing only.
+3. Obtain official signing samples and verify valid/invalid signature fixtures, timestamp/replay checks and order-status field semantics against merchant-enabled docs.
+4. Test synthetic TZS 30,000 one-time order and failures without moving actual money; test duplicate callbacks, delayed webhooks, order-status mismatch, refunds, offline provider and unknown state.
+5. If recurring billing is negotiated, separately verify tokenized-card authority, customer opt-in, cancellation and renewal state. Do not assume auto-debit mobile money.
+6. Review interaction with draft #226: determine which local gateway becomes primary for one-time featured bookings; **do not connect two providers to the same booking attempt** or duplicate settlement in two ledgers.
+7. Only after owner approval and isolated sandbox evidence may the canonical billing PR add a Selcom adapter, secured webhook endpoint and audited entitlement projection. No production migration or real charge in the current draft.
+
+## 6. Safety gates
 
 - **Off by default.** All checkout controls, routes and provider callbacks must be unavailable to users unless sandbox flags, test merchant credentials and a test-only data store are configured. Production must fail closed even if flags are accidentally set.
 - No payments on a real account, no user emails, no actual subscriptions, no live webhooks and no production Neon migration in this preparation batch.
@@ -81,18 +125,18 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 - No raw card/CVV storage, no subscription activation from redirects, no direct writes to the legacy Float `Payment.amount`, and no false escrow or payment-guarantee claims.
 - Never switch on `candidate.paidExtras` or change the existing featured job booking until its replacement has been approved and reconciled.
 
-## 6. Existing workstream integration and order
+## 7. Existing workstream integration and order
 
 **Avoid simultaneous schema or billing-owner edits.**
 
 - **PR #74** (draft, older) proposes guarded sandbox billing/entitlements, invoice ledger and billing API. Rebase/review against current master before use; its migrations and model changes **must not be applied to production** without a fresh restore point and explicit approval.
 - **PR #226** (draft) proposes AzamPay mobile-money Featured booking with a separate ledger and callback verification. It owns the provider-specific featured-payment vertical, not the general entitlement catalogue. Review the overlap with #74 before merging either.
 - Treat current master `Subscription` / `Payment` as legacy placeholders. A new billing schema must be an additive, reviewed, coherent change; plan how to migrate/deidentify historical records and update existing account export/deletion in that same workstream.
-- This document is the **shared contract** to reconcile #74 and #226, not a third competing adapter. Start coding only after selecting the canonical owner and reconciling those PRs. Keep prices/entitlements stable through the migration.
+- This document is the **shared contract** to reconcile #74 and #226 and stage a Selcom adapter, not a third competing billing implementation. Start coding only after selecting the canonical owner and reconciling those PRs. Keep prices/entitlements stable through the migration.
 
-## 7. Explicit approval gates
+## 8. Explicit approval gates
 
-1. **Merchant capability:** account-level PayPal Subscriptions REST permission and supported settlement/billing currencies confirmed (receiving generic payments is not enough).
+1. **Merchant capability:** account-level PayPal Subscriptions REST permission and supported settlement/billing currencies confirmed (receiving generic payments or seeing Create Plan is not enough); separately, Selcom Checkout merchant access, true sandbox URL, settlement and signing contract confirmed.
 2. **Commercial:** Basic/Pro feature matrix, per-term prices, taxes, renewal dates, cancellation/refund policy, invoices/receipts, paid-period access and trial policy approved.
 3. **Security:** test merchant/credentials, isolated sandbox DB, verify signatures, ownership/idempotency tests and account erasure reviewed.
 4. **Schema:** migration plan/restore point and coordinated PR owner approved before touching production.
@@ -105,4 +149,6 @@ No PayPal product/plan IDs should be baked into packages. Maintain a **sandbox p
 - PayPal currency list: https://developer.paypal.com/api/codes/currency
 - PayPal subscription webhook events: https://developer.paypal.com/docs/subscriptions/reference/webhooks/
 - PayPal webhook verification: https://developer.paypal.com/api/rest/webhooks/rest/
+- Selcom Tanzania Checkout API, signed requests, status and webhooks: https://developers.selcommobile.com/
+- Distinct Selcom Business API reference (not a Checkout sandbox): https://developer.selcom.business/
 - Daraja repository: `PRODUCT.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DECISIONS.md` (D-036/D-043), `prisma/schema.prisma`, `lib/features.js`, `app/advertise/page.js`, `WORKSTREAMS.md`.

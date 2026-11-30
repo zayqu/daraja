@@ -66,12 +66,12 @@ The server looks up the **approved price/term**; amount is deliberately absent f
   "id": "pi_example",
   "status": "PENDING",
   "currency": "TZS",
-  "amountMinor": "30000",
+  "amountMinor": "3000000",
   "environment": "SANDBOX",
   "provider": "internal-test"
 }
 ```
-For TZS, this contract explicitly specifies `amountMinor` as an integer number of **whole shillings** (TZS ISO 4217 decimal exponent 0); other currencies use their ISO 4217 minor-unit exponent, validated per provider. Do not infer `amountMinor/100` universally. Numeric values transmitted as strings prevent JavaScript precision overflow.
+For TZS, **the ISO 4217 minor-unit exponent is 2**: TZS 30,000.00 is **3,000,000 cents**, so `amountMinor` must be `"3000000"`. Selcom and some Tanzania collection interfaces instead use **whole-shilling order amounts** (example `amount: 30000`); their adapters must perform an exact, validated conversion from internal cents, rejecting fractional shilling values unless the provider's official contract expressly supports them. **Never interpret `amountMinor` as whole shillings** or divide by 100 without the correct currency exponent. Numeric values transmitted as strings prevent JavaScript precision overflow. Confirm all currency exponent and provider unit mappings with official documentation and explicit tests.
 
 **Error contract:** authenticated 401/403, 404 for non-owned resources, 409 idempotency conflict / invalid state, 422 invalid amounts/terms, 429 rate limited, 503 provider unavailable/unknown; fixed stable machine-readable codes, no raw internal logs or secrets.
 
@@ -94,7 +94,7 @@ For TZS, this contract explicitly specifies `amountMinor` as an integer number o
 | Subscription | future: plan, current period, provider mandate, cancellation and paid-through timestamps; only after terms approved |
 | AuditRecord | actor/app, privileged action, reference and redacted context, retention category |
 
-Currency amounts must be integer-safe or an explicitly configured decimal-safe type. Provider conversions happen at the adapter edge, never by Float in core accounting. Production schema needs a reviewed **additive** migration and a fresh restore point under D-009.
+Currency amounts must be integer-safe or an explicitly configured decimal-safe type. The internal API uses ISO minor units; provider-specific TZS whole-shilling amounts are derived exactly at the edge. Provider conversions happen at the adapter edge, never by Float in core accounting. Production schema needs a reviewed **additive** migration and a fresh restore point under D-009.
 
 ## 5. Financial state boundaries
 
@@ -140,3 +140,5 @@ Do not assume PayPal browser SDK or mobile-money UI verifies payment. Keep card 
 6. Real SLO/throughput requirements; explicitly uncommitted at this stage.
 
 **Architecture exit gate:** reviewed threat model, API/data/ledger spec, legal-funds-flow, provider contract and recovery plan; no unreviewed migration and no active payment endpoints.
+
+**Money-unit references:** Bank of Tanzania Act, section 25 (one shilling = 100 cents): https://oagmis.oag.go.tz/portal/acts/revised/301/download ; ISO 4217 TZS exponent 2 reference: https://help.sap.com/saphelp_pos22/helpdata/en/4f/efa63a9bb04d94a0ae4c32fd6cd827/content.htm ; Selcom Checkout request `amount` in shillings: https://developers.selcommobile.com/ .

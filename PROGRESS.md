@@ -1,6 +1,25 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 27 November 2026
+Last updated: 30 November 2026
+
+## Daraja Payments internal API formal planning pack (1 December 2026)
+
+- Owner confirmed **first-party platforms only**; no external merchant public gateway. Draft PR #253 now contains four reviewed-for-internal-consistency planning deliverables in `docs/payments/`: `SRS.md`, `PROVIDER-EVALUATION.md`, `SYSTEM-ARCHITECTURE.md` and `DEVELOPMENT-ROADMAP.md`.
+- Requirements include server-to-server multi-app tenancy, invoice/payment attempts, price snapshots, signature-verified idempotent settlement, ledger, callbacks, retention and operations; all live billing remains off. Provider comparison leaves gaps unscored until written merchant evidence. Roadmap gates require legal/security and owner approvals before implementation/release.
+- Accounting clarification: TZS ISO minor units are **cents** (100 cents per shilling). Internal `amountMinor` for TZS 30,000 equals **3,000,000**, while local provider requests may specify **30,000 whole shillings**. This exact conversion must be tested; earlier planning references to whole TZS do not redefine `amountMinor`.
+- No code, payment provider traffic, merchant account change, database migration, new live subscription price or production deployment. Validation is document readback and consistency checks, not runtime tests or official merchant approval.
+
+## Sandbox billing package specification (30 November 2026)
+
+- Completed a source-graded audit of all six Tanzania mobile-money operators and formal engineering delivery gates: `docs/PAYMENTS-TANZANIA-NETWORK-AUDIT-SDLC.md`. Direct API programmes verified for Vodacom M-Pesa and Airtel; Yas confirms an online-payment API but has not exposed a verified programmable cross-network Checkout spec; HaloPesa/T-Pesa/AzamPesa direct public APIs are unverified. Compared aggregator fallback, licensing, merchant RFI, project stages and conditional staffing estimates. Research only; no network or provider transactions and no production code/schema changes.
+
+- Direct **Vodacom M-Pesa Tanzania** was added as a future fourth provider after the owner supplied the OpenAPI developer link. The official M-Pesa Business docs support C2B, status query, reversal, sandbox testing and business organisation/shortcode approval; the exact JS portal API screens were not inspectable unauthenticated. No direct adapter, credentials, gateway transactions, callback, migrations or live payment activation. Aggregator M-Pesa payments (Selcom/AzamPay) must not be mistaken for or duplicated with a direct M-Pesa integration.
+
+- Workstream E preparation only: `docs/BILLING-PAYPAL-SANDBOX-PACKAGES.md` maps the existing featured-job and candidate-extra prices to a versioned provider-neutral billing contract. New employer subscription pricing and feature limits remain unapproved.
+- User reports a Tanzania-registered PayPal business account that can receive payments; PayPal REST subscription eligibility, select-partner onboarding, supported settlement currencies and sandbox API permissions require account-specific verification. TZS is not in PayPal's documented REST supported-currency list, so no TZS PayPal checkout or automatic USD conversion is configured.
+- Coordinates with draft billing PR #74 and AzamPay PR #226; no parallel payment code, schema change, environment secret, provider plan, test charge, production migration, or live billing change.
+- Owner provided screenshots of the PayPal Business subscriptions menu and Create Plan screen: this shows the UI is available, but does not verify the PayPal Subscriptions REST API or actual recurring collections. Owner also requested future Selcom readiness. The shared billing spec now includes Selcom Tanzania Checkout's TZS order, signed callback and status-check contract, capability matrix, onboarding gates and sandbox uncertainty. No Selcom integration was activated or provider account accessed. The document supplies acceptance gates and sandbox scenarios for a future reviewed implementation.
+- Evidence: authoritative PayPal Developer API/integration/currency/webhook docs checked 30 November 2026; repository owner and conflicts inspected. This documentation-only branch has not run code tests or built a deployment.
 
 
 

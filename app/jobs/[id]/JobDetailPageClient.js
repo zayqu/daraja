@@ -9,7 +9,7 @@ import SiteFooter from "@/components/SiteFooter";
 import JobBrandMedia from "@/components/JobBrandMedia";
 import SaveJobButton from "@/components/SaveJobButton";
 import JobViewBeacon from "@/components/JobViewBeacon";
-import NotFoundState from "@/components/ui/NotFoundState";
+import StatePanel from "@/components/ui/StatePanel";
 import ApplySheet from "@/components/ApplySheet";
 import { useT } from "@/components/LanguageProvider";
 import { trackEvent } from "@/lib/analytics";
@@ -54,7 +54,7 @@ function Icon({ path, className }) {
   );
 }
 
-export default function JobDetailPageClient({ initialJob, showEmployerCta, applyOnDaraja = false }) {
+export default function JobDetailPageClient({ initialJob, showEmployerCta, applyOnDaraja = false, signInProviders = [] }) {
   const { id } = useParams();
   const t = useT();
   const [job, setJob] = useState(initialJob || null);
@@ -294,7 +294,7 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
     <div className={styles.page}>
       <SiteNav showEmployerCta={showEmployerCta} />
       <JobViewBeacon jobId={job?.id} />
-      {canApplyOnDaraja ? <ApplySheet job={job} open={applyOpen} onClose={() => setApplyOpen(false)} /> : null}
+      {canApplyOnDaraja ? <ApplySheet job={job} open={applyOpen} onClose={() => setApplyOpen(false)} signInProviders={signInProviders} /> : null}
 
       <nav className={styles.breadcrumb} aria-label={t("Breadcrumb")}>
         <div className={styles.breadcrumbInner}>
@@ -319,7 +319,7 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
       )}
 
       {!loading && notFound && (
-        <NotFoundState
+        <StatePanel
           as="main"
           title={t("Page not found")}
           text={t("This job may have closed or the link is wrong.")}
@@ -328,13 +328,15 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
       )}
 
       {!loading && loadError && !notFound && (
-        <main className={styles.state} id="main-content">
-          <strong>{t("We could not load this position")}</strong>
-          <p>{t("The connection was interrupted. Please try again.")}</p>
-          <button type="button" className={styles.primaryAction} onClick={fetchJob}>
-            {t("Try again")}
-          </button>
-        </main>
+        <StatePanel
+          as="main"
+          role="alert"
+          mark="error"
+          title={t("We could not load this position")}
+          text={t("The connection was interrupted. Please try again.")}
+          actionLabel={t("Try again")}
+          onAction={fetchJob}
+        />
       )}
 
       {!loading && job && (
@@ -373,7 +375,7 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
 
             <div className={styles.summaryActions}>
               {renderApplyAction()}
-              <SaveJobButton jobId={job.id} className={styles.secondaryAction} savedLabel={t("Saved")} />
+              <SaveJobButton jobId={job.id} className={styles.secondaryAction} savedLabel={t("Saved")} signInProviders={signInProviders} />
               <a
                 className={styles.iconAction}
                 href={`https://wa.me/?text=${encodeURIComponent(getShareMessage())}`}

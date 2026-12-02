@@ -566,24 +566,10 @@
   text-align: center;
 }
 
-.state strong {
-  display: block;
-  margin-bottom: 0.45rem;
-  color: var(--color-text);
-  font-size: 1.1rem;
-}
-
 .state p {
   margin: 0 0 0.9rem;
   color: var(--color-text-faint);
   font-size: 0.84rem;
-}
-
-.state a {
-  color: var(--color-link);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 @media (max-width: 900px) {

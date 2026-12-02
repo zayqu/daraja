@@ -7,6 +7,7 @@ import JobAlerts from "@/components/JobAlerts";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import JobCard from "@/components/ui/JobCard";
+import StatePanel from "@/components/ui/StatePanel";
 import { useT } from "@/components/LanguageProvider";
 import { trackEvent } from "@/lib/analytics";
 import { JOB_CATEGORIES } from "@/lib/job-categories";
@@ -538,25 +539,6 @@ export default function JobsPageClient({
           text-align: center;
         }
 
-        .state strong {
-          display: block;
-          margin-bottom: .35rem;
-          color: var(--color-text);
-          font-size: 1rem;
-        }
-
-        .state.error { color: var(--color-danger); }
-
-        .retry-btn {
-          margin-top: 1rem;
-          padding: .65rem 1rem;
-          border: 0;
-          border-radius: 10px;
-          background: var(--color-text);
-          color: var(--color-surface);
-          cursor: pointer;
-        }
-
         .pager {
           display: flex;
           justify-content: center;
@@ -930,16 +912,22 @@ export default function JobsPageClient({
               {loading ? (
                 <div className="state" role="status">{t("Loading jobs...")}</div>
               ) : error ? (
-                <div className="state error" role="alert">
-                  <strong>{t("Jobs did not load")}</strong>
-                  <p>{t(error)}</p>
-                  <button className="retry-btn" type="button" onClick={fetchJobs}>{t("Try again")}</button>
-                </div>
+                <StatePanel
+                  role="alert"
+                  mark="error"
+                  title={t("Jobs did not load")}
+                  text={t(error)}
+                  actionLabel={t("Try again")}
+                  onAction={fetchJobs}
+                />
               ) : jobs.length === 0 ? (
-                <div className="state">
-                  <strong>{t("No positions found")}</strong>
-                  <p>{t("Try another keyword or clear one of the filters.")}</p>
-                </div>
+                <StatePanel
+                  mark="tune"
+                  title={t("No jobs match yet")}
+                  text={t("Try fewer filters, or create a job alert and we will tell you first.")}
+                  actionHref="#job-alerts-title"
+                  actionLabel={t("Create job alert")}
+                />
               ) : (
                 <div className="job-list">
                   {jobs.map((job) => (

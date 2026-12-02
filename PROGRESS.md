@@ -1,8 +1,22 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 27 November 2026
+Last updated: 2 December 2026
 
 
+
+## Figma states and sign-in prompt; redesign completion check (2 December 2026)
+
+- Frames read directly from the Figma file (plugin API, read-only) and compared with the code. Launch-scope status:
+  - Implemented and verified: Discover (guest), Job list, Job detail, Sign in/Sign up/onboarding, dashboard frame, My jobs, Profile, CV Builder (desktop/tablet), Employer and Admin overviews, Post a job, Apply with Daraja CV, Page not found, site header, design tokens, EN/SW, dark mode.
+  - Done in this change: 30h Sign-in prompt (on save or apply), 80 No internet, 82 No results, 83 Error.
+  - New product modules, not part of the redesign release: Community (51-54), Messages (40-42), Freelancer find work, send proposal and my proposals (90-92). They need new tables, moderation and abuse controls; D-042 says missing backends get built, so each is its own owner-approved release after launch.
+  - Not copied on purpose: phone splash and app-store style onboarding (1-5), location/notification permission screens (28-29) and code-verification login (8-10). The website signs in with Google/Apple/LinkedIn or email and password (D-041).
+- New: signed-out visitors who tap Save, or open Apply with Daraja CV, get the Figma sign-in prompt instead of being sent away: Google, Apple (only when switched on) and LinkedIn, "Use email instead" (opens the email form on /auth/signin), "Not now, keep exploring", and back to the same job after sign-in. Centred dialog from 641px, bottom sheet on phones (native `<dialog>`: focus stays inside, Esc closes). `components/auth/SignInPrompt.js` owns it; the Apply sheet reuses its `SignInChoices`.
+- One social sign-in action: `app/actions/sign-in.js` (`signInWithProvider`) replaces the inline action in `ProviderButton`, which is now a client component used by the auth pages and the prompt. The action accepts only providers configured on the server and keeps the return path on Daraja.
+- One state owner: `components/ui/NotFoundState.js` became `components/ui/StatePanel.js` (bridge mark for Page not found; Figma icon circle for the other states). New `app/error.js` shows "Something went wrong" or, when the device is offline, "You are offline". The job list uses it for "No jobs match yet" (with Create job alert) and "Jobs did not load"; the job page uses it for load errors. New icons: public, tune, error.
+- Figma differences kept on purpose: provider order Google, Apple, LinkedIn (D-041; Figma shows LinkedIn before Apple). The offline text drops "Saved jobs and your CV still open offline" because Daraja does not cache pages for offline use.
+- Validation (sandbox, local PostgreSQL with three local-only test vacancies, nothing in production): `npm test` 503/503, ESLint clean, `prisma validate` passes, `next build --webpack` passes (Google Fonts are unreachable here, so the local build used mocked fonts; CI builds with the real fonts). Browser sweep at 360, 390, 768, 1024 and 1440px, light and dark, EN and SW across home, jobs, job detail, sign in, sign up, page not found and no results: no horizontal overflow, no page errors; only the expected 404 and signed-out 401 responses. Prompt checked at 360/390/768/1440: opens, keeps focus inside, Esc and "Not now" close it, Apple hidden when not configured, email link opens the email form.
+- Release blockers found (not caused by this change): every master "Build and publish cPanel release" since #249 failed at production migrations (Neon compute limit, 27 November), so production is still behind master and the watchdog keeps failing. The scrapers have succeeded again since the monthly reset, so the database looks reachable; re-running the release applies the pending migrations (`20261127120000_job_view_days`, `20261127200000_apply_with_daraja_cv`) and needs owner approval. `npm audit` now reports new ws and cross-spawn advisories on master; fixed in a separate lockfile-only pull request.
 
 ## Neon usage and heading weight (27 November 2026)
 

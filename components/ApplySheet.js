@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/LanguageProvider";
+import { SignInChoices } from "@/components/auth/SignInPrompt";
 import styles from "./ApplySheet.module.css";
 
 function formatDate(value) {
@@ -39,7 +40,7 @@ function Ring({ value }) {
  * for vacancies employers posted on Daraja. Opens by itself after sign-in
  * when the page URL has ?apply=1.
  */
-export default function ApplySheet({ job, open, onClose }) {
+export default function ApplySheet({ job, open, onClose, signInProviders = [] }) {
   const t = useT();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -111,14 +112,7 @@ export default function ApplySheet({ job, open, onClose }) {
   } else if (!data) {
     body = <p className={styles.muted}>{t("Loading your CVs…")}</p>;
   } else if (!data.signedIn) {
-    body = (
-      <div className={styles.center}>
-        <h3>{t("Sign in to apply with your Daraja CV")}</h3>
-        <p>{t("Your CV and profile go to the employer in one step, and you can follow the application in My jobs.")}</p>
-        <Link className={styles.primary} href={`/auth/signin?callbackUrl=${encodeURIComponent(callback)}`}>{t("Sign in")}</Link>
-        <Link className={styles.secondary} href={`/auth/signup?callbackUrl=${encodeURIComponent(callback)}`}>{t("Create a free account")}</Link>
-      </div>
-    );
+    body = <SignInChoices reason="apply" callbackUrl={callback} providers={signInProviders} onDismiss={onClose} />;
   } else if (sent) {
     body = (
       <div className={styles.center} role="status">

@@ -7,6 +7,7 @@ import { mobileDockEnabledPath } from "@/lib/mobile-navigation";
 import { activeMenuHref, dashboardMenu, secondaryMenuSections } from "@/lib/dashboard-navigation";
 import NavIcon from "@/components/ui/NavIcon";
 import LanguageSwitch from "@/components/LanguageSwitch";
+import { AppearanceSetting } from "@/components/ThemeControls";
 import { useT } from "@/components/LanguageProvider";
 import { DarajaLinks, INTERNSHIPS_HREF, MenuRows, MenuSections, SignOutButton } from "@/components/ui/MenuList";
 import styles from "./MobileDock.module.css";
@@ -117,7 +118,7 @@ export default function MobileDock({
             <div className={styles.sheetHeader}>
               <div className={styles.identity}>
                 <strong>{menu ? userName || t("Your account") : "Daraja"}</strong>
-                <span>{menu ? t(menu.roleLabel) : "Kazi na fursa Tanzania"}</span>
+                <span>{menu ? t(menu.roleLabel) : t("Jobs and opportunities in Tanzania")}</span>
               </div>
               <button
                 ref={closeButtonRef}
@@ -139,6 +140,10 @@ export default function MobileDock({
                   compactSettings
                 />
                 <LanguageSwitch full />
+                <div className={styles.appearance}>
+                  <span>{t("Appearance")}</span>
+                  <AppearanceSetting />
+                </div>
                 <DarajaLinks onNavigate={close} />
                 <SignOutButton />
               </>
@@ -154,6 +159,10 @@ export default function MobileDock({
                 </div>
                 <MenuRows items={GUEST_ROWS} onNavigate={close} />
                 <LanguageSwitch full />
+                <div className={styles.appearance}>
+                  <span>{t("Appearance")}</span>
+                  <AppearanceSetting />
+                </div>
                 <DarajaLinks onNavigate={close} />
               </>
             )}

@@ -65,6 +65,15 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
     window[THIRD_PARTY_FLAG] = true;
   };
 
+  // Remove the old third-party push worker from browsers that installed it.
+  useEffect(() => {
+    navigator.serviceWorker?.getRegistrations?.()
+      .then((registrations) => registrations
+        .filter((registration) => /\/sw\.js$/.test((registration.active || registration.waiting || registration.installing)?.scriptURL || ""))
+        .forEach((registration) => registration.unregister()))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     const isSensitive = isSensitivePage(window.location.pathname, window.location.search);
     // Ad or analytics code already running in this page cannot be unloaded:

@@ -2,6 +2,17 @@
 
 Last updated: 3 December 2026
 
+## Vacancy expiry without an official deadline (D-045) (3 December 2026)
+
+- Owner approved option B with safeguards. Stacked on PR #258 and kept as its own pull request.
+- One owner: `lib/listing-expiry.js` (plain date logic, Tanzania time UTC+3). Expiry = end of the Tanzania day 14 days after the advert date, else the first discovery date; an official deadline always wins; extensions count 14 days from today and need fresh evidence.
+- Database (additive migration `20261203120000_job_listing_expiry`): `Job.deadlineWording`, `Job.listingStartedAt`, `Job.listingExpiresAt`, index `(active, listingExpiresAt)`, table `JobListingExtension` (who, from, to, evidence link, note). No existing row changes.
+- Publishing without a deadline (`/api/admin/jobs/[id]/moderate`): needs `sourceReviewed`, "advert gives no closing date" confirmation and the employer's own https advert (job-board hosts from the source catalogue, social media and shorteners refused; `*.go.tz` allowed). Adverts already older than 14 days are refused. Dates never reset on re-publish. Evidence stored in the audit log.
+- Extend (`/api/admin/jobs/[id]/extend`, admin only, origin-checked): fresh evidence + "checked today" confirmation, history on the admin job page, `JOB_LISTING_EXTENDED` audit entry.
+- Public: job list, detail, apply redirect, alerts, sitemap and saved jobs use the same open rule. Pages show "Application deadline not specified" / "Open until filled"; cards show "No deadline given". The expiry date is not sent to the browser on job pages. `JobPosting` keeps `validThrough` for official deadlines only.
+- Scraper: never writes the listing dates; archive steps close listings past their expiry like past deadlines.
+- Checks (local PostgreSQL, local-only test jobs): `npm test` 519/519, ESLint clean, `next build --webpack`. Browser: dialog prefills the employer link; Fursa link refused by the server; publish with "Open until filled" shows "Listed until 15 Dec 2026" for admins and "Open until filled" publicly; a 30-day-old advert refused; extension on a phone (390px) recorded with note and admin; second extension the same day refused; candidate gets 403; after expiry the archive step closes it and the public URL shows "This job has closed".
+
 ## Post-launch Batch A: job review, dialogs, language, phone theme (3 December 2026)
 
 - Why approvals stopped (read-only production queries): JOB_PUBLISHED audit entries were 23 on 13 November, none from 14 November to 2 December, 9 on 3 December. Nobody reviewed during the redesign/release period, and the typed "VERIFIED" prompt made each approval slow. The fursa-tanzania reader sends every lead to review by design (aggregator listings are discovery leads, not evidence). Pending on 3 December: 158 with an open deadline, 85 without a deadline (fursa-tanzania 147 + 76). Nothing was published or changed in production by this work.

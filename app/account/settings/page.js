@@ -46,70 +46,70 @@ export default async function SettingsPage() {
   if (!user) redirect("/auth/signin?callbackUrl=/account/settings");
 
   const locale = normalizeLocale((await cookies()).get(LOCALE_COOKIE)?.value);
-  const t = (text) => translate(locale, text);
+  const t = (text, values) => translate(locale, text, values);
   const candidateCareer = candidateCareerEnabled();
   const menu = dashboardMenu(user.role, { employerPortal: employerPortalEnabled(), candidateCareer });
   const candidate = menu.role === "JOB_SEEKER";
   const employer = menu.role === "EMPLOYER";
   const suspended = user.employer?.verificationStatus === "SUSPENDED";
   const methods = [
-    ...(hasPassword ? ["Email and password"] : []),
+    ...(hasPassword ? [t("Email and password")] : []),
     ...[...new Set(user.accounts.map((account) => PROVIDERS[account.provider] || account.provider))],
   ];
   const rows = [
     ...(candidate && candidateCareer
-      ? [{ href: "/account/profile/edit", label: "Personal information", icon: "user" }]
+      ? [{ href: "/account/profile/edit", label: t("Personal information"), icon: "user" }]
       : []),
     ...(employer && !suspended
-      ? [{ href: "/employer/profile/edit", label: "Company details", icon: "employer" }]
+      ? [{ href: "/employer/profile/edit", label: t("Company details"), icon: "employer" }]
       : []),
     ...(candidate
       ? [
-          { href: "/account/alerts", label: "Job alerts", icon: "alert" },
-          { href: "/account/notifications", label: "Notifications", icon: "bell" },
+          { href: "/account/alerts", label: t("Job alerts"), icon: "alert" },
+          { href: "/account/notifications", label: t("Notifications"), icon: "bell" },
         ]
       : []),
-    { href: "/account/privacy", label: "Privacy & data", hint: "Download or delete your data", icon: "privacy" },
-    ...(menu.role !== "ADMIN" ? [{ href: "/contact", label: "Help & support", icon: "help" }] : []),
+    { href: "/account/privacy", label: t("Privacy & data"), hint: t("Download or delete your data"), icon: "privacy" },
+    ...(menu.role !== "ADMIN" ? [{ href: "/contact", label: t("Help & support"), icon: "help" }] : []),
   ];
   const back = menu.accountTab.href && menu.accountTab.href !== "/account/settings" ? menu.accountTab : null;
 
   return (
     <>
       <PageHeader
-        title="Account settings"
-        description="Sign-in, password, alerts and your data."
-        actions={back ? <Link className={dash.button} href={back.href}>Back to {back.label.toLowerCase()}</Link> : null}
+        title={t("Account settings")}
+        description={t("Sign-in, password, alerts and your data.")}
+        actions={back ? <Link className={dash.button} href={back.href}>{t("Back to {page}", { page: t(back.label).toLowerCase() })}</Link> : null}
       />
 
       {employer && !suspended ? (
-        <section className={dash.promoCard} aria-label="Feature a vacancy">
-          <strong>Get your vacancy seen first</strong>
-          <p>Feature it on Ajira and the DARAJA WhatsApp Channel.</p>
-          <Link className={dash.buttonPrimary} href="/advertise">Feature a vacancy</Link>
+        <section className={dash.promoCard} aria-label={t("Feature a vacancy")}>
+          <strong>{t("Get your vacancy seen first")}</strong>
+          <p>{t("Feature it on Ajira and the DARAJA WhatsApp Channel.")}</p>
+          <Link className={dash.buttonPrimary} href="/advertise">{t("Feature a vacancy")}</Link>
         </section>
       ) : null}
 
-      <ListCard title="Login & security">
+      <ListCard title={t("Login & security")}>
         <dl className={dash.detailList}>
           <div>
-            <dt>Email</dt>
+            <dt>{t("Email")}</dt>
             <dd>{user.email}</dd>
           </div>
           <div>
-            <dt>Account type</dt>
-            <dd>{ROLE_LABELS[user.role] || user.role}</dd>
+            <dt>{t("Account type")}</dt>
+            <dd>{t(ROLE_LABELS[user.role] || user.role)}</dd>
           </div>
           <div>
-            <dt>Signs in with</dt>
-            <dd>{methods.length ? methods.join(", ") : "Email link"}</dd>
+            <dt>{t("Signs in with")}</dt>
+            <dd>{methods.length ? methods.join(", ") : t("Email link")}</dd>
           </div>
         </dl>
         <div className={dash.cardFooter}>
           <p className={dash.help}>
             {hasPassword
-              ? "Set a new password with a one-time link sent to your email."
-              : "Add a password so you can also sign in without Google or LinkedIn."}
+              ? t("Set a new password with a one-time link sent to your email.")
+              : t("Add a password so you can also sign in without Google or LinkedIn.")}
           </p>
           <PasswordResetButton email={user.email} />
         </div>

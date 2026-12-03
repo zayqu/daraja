@@ -33,4 +33,22 @@ test("The service worker file runs no third-party code", () => {
   const sw = read("public/sw.js");
   assert.doesNotMatch(sw, /importScripts|https?:\/\//);
   assert.match(sw, /registration\.unregister\(\)/);
+  assert.match(read("components/PrivacyControls.js"), /registration\.unregister\(\)\)/, "pages also remove an old registration");
+});
+
+test("The account name is not printed on public pages where ad scripts may run", () => {
+  const dock = read("components/ui/MobileDock.js");
+  assert.match(dock, /const showName = isSensitivePage\(pathname, ""\);/);
+  assert.match(dock, /\(showName \? userName : ""\) \|\| t\("Your account"\)/);
+});
+
+test("Admin-only discovery notes never reach public job pages and block publishing", async () => {
+  const { hasInternalReviewText, publicDescription } = await import("../lib/job-text.js");
+  const lead = "Discovery lead: Animator at Adilisha in Mwanza.\nAn administrator must verify the original employer notice, application destination, closing date and final description before publication.";
+  assert.equal(hasInternalReviewText(lead), true);
+  assert.equal(publicDescription(lead), "");
+  assert.equal(publicDescription(`${lead}\nDuties: plan activities.`), "Duties: plan activities.");
+  assert.equal(hasInternalReviewText("Duties: verify stock before publication of reports."), false);
+  assert.match(read("lib/public-job.js"), /description: publicDescription\(job\.description\)/);
+  assert.match(read("app/api/admin/jobs/[id]/moderate/route.js"), /if \(hasInternalReviewText\(pending\.description\)\)/);
 });

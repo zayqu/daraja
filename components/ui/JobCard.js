@@ -118,7 +118,10 @@ export default function JobCard({
   linked = true,
 }) {
   const t = useT();
-  const deadline = status ? null : deadlineLabel(job.deadline, t);
+  const deadline = status
+    ? null
+    : deadlineLabel(job.deadline, t) ||
+      (job.deadlineWording === "OPEN_UNTIL_FILLED" ? t("Open until filled") : "deadlineWording" in job ? t("No deadline given") : null);
   const posted = postedLabel(job.createdAt, t);
   const facts = factItems(job, t);
   const displayTitle = formatJobTitle(job.title, job.source);

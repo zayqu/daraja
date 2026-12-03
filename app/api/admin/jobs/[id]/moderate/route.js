@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import { PUBLIC_JOBS_CACHE_TAG } from "@/lib/public-jobs";
 import { readProtectedJson } from "@/lib/request-security";
+import { hasInternalReviewText } from "@/lib/job-text";
 
 const ALLOWED = new Set(["PUBLISHED", "REJECTED", "ARCHIVED"]);
 
@@ -39,6 +40,9 @@ export async function PATCH(request, { params }) {
     });
     if (!pending?.deadline || pending.deadline < new Date()) {
       return NextResponse.json({ error: "A valid future application deadline is required before publishing." }, { status: 409 });
+    }
+    if (hasInternalReviewText(pending.description)) {
+      return NextResponse.json({ error: "Replace the discovery note with the employer's job description before publishing." }, { status: 409 });
     }
     if (!pending.title?.trim() || !pending.company?.trim() ||
         !pending.description || pending.description.trim().length < 80) {

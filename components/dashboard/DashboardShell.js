@@ -133,7 +133,7 @@ export default function DashboardShell({
 
           <div className={styles.topActions}>
             <LanguageSwitch className={styles.desktopOnly} />
-            <ThemeToggle className={styles.desktopOnly} />
+            <ThemeToggle />
             {menu.role !== "ADMIN" ? (
               <Link href="/" className={`${styles.viewSite} ${styles.desktopOnly}`}>{t("View site")}</Link>
             ) : null}

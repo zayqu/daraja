@@ -27,7 +27,9 @@ const ADSENSE_CLIENT = "ca-pub-5101856964689063";
 // active ad network (D-036). Switch it on or off in /admin/settings
 // ("Monetag ads"); the NEXT_PUBLIC_MONETAG_ENABLED === "true" environment value
 // is only the default. Keep it off during any future AdSense review.
-// The monetag meta tag and public/sw.js stay in place for site verification.
+// The monetag meta tag stays for site verification. public/sw.js is inert:
+// no third-party service worker may run on this origin (3 Dec 2026). No ad or
+// analytics script loads on sensitive pages (lib/sensitive-pages.js).
 function monetagZones() {
   return monetagEnabled()
     ? {

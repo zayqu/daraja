@@ -25,8 +25,8 @@ export default async function AuthLayout({ points = DEFAULT_POINTS, children }) 
 
         <div className={styles.brandCopy}>
           <p className={styles.brandHeadline}>
-            {t("Kazi na fursa,")}
-            <span>{t("mfukoni mwako.")}</span>
+            {t("Work and opportunity,")}
+            <span>{t("right in your pocket.")}</span>
           </p>
           <p className={styles.brandIntro}>
             {t("Verified vacancies from across Tanzania, a free ATS-ready CV, and alerts on WhatsApp.")}
@@ -59,7 +59,7 @@ export default async function AuthLayout({ points = DEFAULT_POINTS, children }) 
               <Image src="/images/auth/man-job-seeker.webp" alt="" width={1020} height={734} sizes="44px" />
             </span>
             <span>
-              {t("Kazi na fursa,")} <strong>{t("mfukoni mwako.")}</strong>
+              {t("Work and opportunity,")} <strong>{t("right in your pocket.")}</strong>
             </span>
           </div>
           {children}

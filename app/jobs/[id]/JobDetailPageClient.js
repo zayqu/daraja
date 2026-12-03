@@ -395,15 +395,19 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
               <dl className={styles.factsList}>
                 {facts.map((fact) => (
                   <div key={fact.key}>
-                    <span className={styles.factIcon}><Icon path={FACT_ICONS[fact.key]} /></span>
-                    <dt>{fact.label}</dt>
+                    <dt>
+                      <span className={styles.factIcon}><Icon path={FACT_ICONS[fact.key]} /></span>
+                      <span className={styles.factLabel}>{fact.label}</span>
+                    </dt>
                     <dd>{fact.value}</dd>
                   </div>
                 ))}
                 {job.deadline && (
                   <div>
-                    <span className={styles.factIcon}><Icon path={FACT_ICONS.deadline} /></span>
-                    <dt>{t("Deadline")}</dt>
+                    <dt>
+                      <span className={styles.factIcon}><Icon path={FACT_ICONS.deadline} /></span>
+                      <span className={styles.factLabel}>{t("Deadline")}</span>
+                    </dt>
                     <dd className={getDeadlineClass(job.deadline)}>
                       {formatDate(job.deadline)}{deadlineText && !isExpired(job.deadline) ? ` · ${deadlineText}` : ""}
                     </dd>

@@ -23,6 +23,7 @@ import { loadSiteSettings, siteSetting } from "@/lib/features";
 import { viewTotalsByJob, weeklyChangeLabel, weeklyViews } from "@/lib/job-views";
 import dash from "@/components/dashboard/dashboard.module.css";
 import prisma from "@/lib/prisma";
+import { getServerT } from "@/lib/i18n-server";
 import portal from "../portal.module.css";
 
 export const metadata = {
@@ -78,6 +79,7 @@ function EmployerSetup() {
 }
 
 export default async function EmployerPage() {
+  const { t } = await getServerT();
   if (!employerPortalEnabled()) notFound();
 
   const actor = await getActor();
@@ -137,7 +139,7 @@ export default async function EmployerPage() {
   return (
     <>
       <PageHeader
-        title={`Karibu, ${employer.companyName}`}
+        title={t("Welcome, {company}", { company: employer.companyName })}
         description="Here is how your vacancies are doing this week."
         actions={
           canEdit ? (

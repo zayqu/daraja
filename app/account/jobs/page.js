@@ -9,6 +9,7 @@ import JobCard from "@/components/ui/JobCard";
 import NavIcon from "@/components/ui/NavIcon";
 import dash from "@/components/dashboard/dashboard.module.css";
 import prisma from "@/lib/prisma";
+import { getServerT } from "@/lib/i18n-server";
 
 export const metadata = {
   title: "My jobs",
@@ -54,6 +55,7 @@ const cardJob = (job) => ({
 // One place for the jobs a candidate follows: saved jobs still open, applications
 // still being considered, and everything that has closed or ended.
 export default async function MyJobsPage({ searchParams }) {
+  const { t } = await getServerT();
   if (!candidateCareerEnabled()) notFound();
   const user = await getCandidateUser();
   if (!user) redirect("/auth/signin?callbackUrl=/account/jobs");
@@ -97,18 +99,18 @@ export default async function MyJobsPage({ searchParams }) {
   return (
     <>
       <PageHeader
-        title="My jobs"
-        description="Jobs you saved, applications you sent, and what has closed."
-        actions={<Link className={dash.buttonPrimary} href="/jobs">Find jobs</Link>}
+        title={t("My jobs")}
+        description={t("Jobs you saved, applications you sent, and what has closed.")}
+        actions={<Link className={dash.buttonPrimary} href="/jobs">{t("Find jobs")}</Link>}
       />
 
       <div className={dash.filterBar}>
         <form className={dash.searchField} action="/account/jobs" role="search">
           <input type="hidden" name="tab" value={tab} />
           <NavIcon name="search" size={18} />
-          <input type="search" name="q" defaultValue={query} placeholder="Search my jobs" aria-label="Search my jobs" />
+          <input type="search" name="q" defaultValue={query} placeholder={t("Search my jobs")} aria-label={t("Search my jobs")} />
         </form>
-        <nav className={dash.chips} aria-label="My jobs">
+        <nav className={dash.chips} aria-label={t("My jobs")}>
           {TABS.map(([key, label]) => (
             <Link
               key={key}
@@ -116,7 +118,7 @@ export default async function MyJobsPage({ searchParams }) {
               className={`${dash.chip} ${tab === key ? dash.chipActive : ""}`}
               aria-current={tab === key ? "page" : undefined}
             >
-              {label} ({lists[key].length})
+              {t(label)} ({lists[key].length})
             </Link>
           ))}
         </nav>
@@ -134,14 +136,14 @@ export default async function MyJobsPage({ searchParams }) {
                     job={cardJob(job)}
                     listName="My jobs saved"
                     linked={open}
-                    status={open ? null : <Badge tone="gray">Closed</Badge>}
+                    status={open ? null : <Badge tone="gray">{t("Closed")}</Badge>}
                     actions={
                       <SaveJobButton
                         jobId={job.id}
                         initialSaved
                         className={dash.button}
                         refreshOnChange
-                        savedLabel="Remove"
+                        savedLabel={t("Remove")}
                       />
                     }
                   />
@@ -154,7 +156,7 @@ export default async function MyJobsPage({ searchParams }) {
                   job={cardJob(job)}
                   listName="My jobs applications"
                   linked={open}
-                  status={<Badge tone={state.tone}>{state.label}</Badge>}
+                  status={<Badge tone={state.tone}>{t(state.label)}</Badge>}
                   actions={
                     WITHDRAWABLE.has(item.status) ? (
                       <WithdrawApplicationButton applicationId={item.id} title={job.title} />
@@ -165,29 +167,29 @@ export default async function MyJobsPage({ searchParams }) {
             })}
           </div>
         ) : query ? (
-          <EmptyState title="No matches" text="Try another word, or clear the search." />
+          <EmptyState title={t("No matches")} text={t("Try another word, or clear the search.")} />
         ) : tab === "saved" ? (
           <EmptyState
-            title="No saved jobs yet"
-            text="Tap Save on any job to keep it here and see when it closes."
-            action={<Link className={dash.button} href="/jobs">Browse jobs</Link>}
+            title={t("No saved jobs yet")}
+            text={t("Tap Save on any job to keep it here and see when it closes.")}
+            action={<Link className={dash.button} href="/jobs">{t("Browse jobs")}</Link>}
           />
         ) : tab === "applied" ? (
           <EmptyState
-            title="No applications on Daraja yet"
-            text="Applications you send through Daraja appear here with their status. Many vacancies take you to the employer's own application page instead."
+            title={t("No applications on Daraja yet")}
+            text={t("Applications you send through Daraja appear here with their status. Many vacancies take you to the employer's own application page instead.")}
           />
         ) : (
-          <EmptyState title="Nothing closed yet" text="Saved jobs that close and applications that end move here." />
+          <EmptyState title={t("Nothing closed yet")} text={t("Saved jobs that close and applications that end move here.")} />
         )}
 
       <aside className={dash.reminder}>
         <span className={dash.reminderIcon} aria-hidden="true"><NavIcon name="alert" size={20} /></span>
         <div>
-          <strong>Never miss a new vacancy</strong>
-          <p>Get new jobs in your field by email, and pause or stop the alerts any time.</p>
+          <strong>{t("Never miss a new vacancy")}</strong>
+          <p>{t("Get new jobs in your field by email, and pause or stop the alerts any time.")}</p>
         </div>
-        <Link className={dash.button} href="/account/alerts">Job alerts</Link>
+        <Link className={dash.button} href="/account/alerts">{t("Job alerts")}</Link>
       </aside>
     </>
   );

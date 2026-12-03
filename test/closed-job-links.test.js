@@ -13,7 +13,7 @@ test("closed vacancies keep their URL and show alternatives instead of a bare 40
 
   assert.match(loader, /export async function findClosedPublicJob/);
   assert.match(loader, /moderationStatus: "PUBLISHED"/);
-  assert.match(loader, /\{ active: false \}, \{ deadline: null \}, \{ deadline: \{ lt: new Date\(\) \} \}/);
+  assert.match(loader, /\{ active: false \},\s*\{ deadline: null, listingExpiresAt: null \},\s*\.\.\.closedListingWhere\(new Date\(\)\)\.OR/);
   assert.match(page, /findClosedPublicJob\(id\)/);
   assert.match(page, /<ClosedJobNotice job=\{closedJob\} \/>/);
   assert.match(page, /notFound\(\)/);

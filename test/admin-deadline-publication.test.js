@@ -12,8 +12,9 @@ test("manual publication requires a valid future closing date", () => {
   assert.match(create, /publish && \(!data\.deadline \|\| data\.deadline < now\)/);
   assert.match(create, /job\.deadline && job\.deadline >= now/);
   assert.doesNotMatch(create, /active: publish && \(!data\.deadline/);
-  assert.match(moderate, /!pending\?\.deadline \|\| pending\.deadline < new Date\(\)/);
-  assert.match(edit, /Boolean\(data\.deadline && data\.deadline\.getTime\(\) >= now\.getTime\(\)\)/);
+  assert.match(moderate, /if \(pending\.deadline < now\)/);
+  assert.match(moderate, /body\.noDeadlineConfirmed !== true/);
+  assert.match(edit, /isListingOpen\(\{ deadline: data\.deadline, listingExpiresAt: existing\.listingExpiresAt \}, now\)/);
 });
 test("admin can still save incomplete drafts for verification", () => {
   const create = source("app/api/admin/jobs/route.js");
@@ -35,7 +36,7 @@ test("no queued job can be published without explicit source/editorial confirmat
   assert.match(reviewQueue, /sourceReviewed: status === "PUBLISHED"/);
   // Shared dialog (no typed "VERIFIED"): every evidence check must be ticked.
   assert.doesNotMatch(tableActions, /window\.(prompt|confirm)/);
-  assert.match(tableActions, /checks: SOURCE_CHECKS/);
+  assert.match(tableActions, /checks: noDeadline \? NO_DEADLINE_CHECKS : SOURCE_CHECKS/);
   assert.match(tableActions, /if \(!confirmed\) return;\s*body = \{\s*\.\.\.body,\s*sourceReviewed: true/);
   assert.match(source("components/ui/useDialog.js"), /ticked\.every\(Boolean\)/);
   assert.match(jobsPage, /verifySource: true/);

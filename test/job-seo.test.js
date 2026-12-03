@@ -64,6 +64,17 @@ test("JobPosting markup is skipped for thin, expired or undated vacancies", asyn
   assert.equal(buildJobPostingJsonLd({ ...baseJob, createdAt: null }, url), null);
 });
 
+test("No official deadline: JobPosting omits validThrough and never uses the listing expiry", async () => {
+  const { buildJobPostingJsonLd } = await import("../lib/job-seo.js");
+  const data = buildJobPostingJsonLd(
+    { ...baseJob, deadline: null, listingExpiresAt: "2099-02-01T20:59:59.999Z", deadlineWording: "OPEN_UNTIL_FILLED" },
+    "https://ajira.daraja.co.tz/jobs/x"
+  );
+  assert.equal(data["@type"], "JobPosting");
+  assert.equal("validThrough" in data, false);
+  assert.doesNotMatch(JSON.stringify(data), /2099-02-01/);
+});
+
 test("JSON-LD output cannot close its script tag", async () => {
   const { serializeJsonLd } = await import("../lib/job-seo.js");
   assert.doesNotMatch(serializeJsonLd({ description: "</script><script>alert(1)</script>" }), /</);

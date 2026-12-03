@@ -329,7 +329,7 @@ export default async function Home() {
 
         .whatsapp-card .aside-button {
           background: var(--color-teal);
-          color: var(--color-text);
+          color: var(--color-navy);
         }
 
         .employer-card h2 { margin-bottom: .35rem; }

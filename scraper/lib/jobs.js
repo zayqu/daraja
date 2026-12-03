@@ -47,13 +47,13 @@ const MONTHS = new Map(
   ].flatMap((names, month) => names.map((name) => [name, month]))
 );
 
+// A closing day means the end of that day in Tanzania (EAT, UTC+3, no
+// daylight saving): 23:59:59 EAT = 20:59:59 UTC. Storing 23:59:59 UTC made
+// every scraped deadline show as the next day and stay listed 3 hours late.
 function utcEndOfDay(year, month, day) {
-  const date = new Date(Date.UTC(year, month, day, 23, 59, 59));
-  return date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month &&
-    date.getUTCDate() === day
-    ? date
-    : null;
+  const check = new Date(Date.UTC(year, month, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month || check.getUTCDate() !== day) return null;
+  return new Date(Date.UTC(year, month, day, 20, 59, 59));
 }
 
 function parseDeadline(value) {

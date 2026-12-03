@@ -2,6 +2,17 @@
 
 Last updated: 3 December 2026
 
+## Priority 0: third-party scripts on sensitive pages; Shugulika off (3 December 2026)
+
+- Found on production: Monetag In-Page Push (nap5k.com) and Vignette (n6wxm.com), plus Google Analytics/AdSense after consent, loaded on every page from the root layout, including sign-in, account, CV Builder, admin, employer tools and the Apply with Daraja CV sheet. Third-party code there can read personal data, CVs and admin screens. `public/sw.js` imported a remote push worker (3nbf4.com); it was not registered in a checked browser, but any script on the origin could have registered it for every page.
+- Containment (this PR): `lib/sensitive-pages.js` lists the sensitive areas (`/auth`, `/account`, `/admin`, `/employer`, `/post-job`, `/api`, `/alerts`, and job pages with `?apply=1`). `PrivacyControls` loads no ad or analytics script there, loads nothing until the page is known, and reloads the page if ad code from a public page is still in memory when a sensitive page opens. Opening Apply with Daraja CV after ads loaded reopens the job on a clean page with `?apply=1`. `public/sw.js` is now inert and unregisters any old copy. Ads stay on public pages (home, job list, job pages, guides).
+- Verified locally with Monetag switched on: home and /jobs load nap5k/n6wxm; /auth/signin and /admin load none; client navigation from home to a sensitive page did a full reload with no ad scripts.
+- Interim option before release (owner decision): switch "Monetag ads" off in /admin/settings until this release is live.
+- Live vacancies (read-only, 3 Dec): every publicly visible vacancy was published by an administrator. 27 active records without a deadline were never admin-reviewed (ajira 20, standardbank 3, nmb 2, ajiraweb 1, tanzania-financial-institutions 1); public pages, job lists, sitemap and alerts require a current deadline, so none of them is shown anywhere.
+- Shugulika switched off in /admin/sources (owner instruction): configuration, its job and audit history kept; no attempt to get around its HTTP 403.
+- Deadline parsing: a stated closing time is kept exactly; a time with no zone is read as Tanzania time (not the server's zone); a date alone means 23:59:59 Tanzania time. Tested with the server clock in UTC.
+- Checks: `npm test` 513/513 (also with TZ=UTC), ESLint clean, `next build --webpack`.
+
 ## Deadline time zone fix and urgent publications (3 December 2026)
 
 - Owner-approved publication of three vacancies closing 4 December, each rechecked on the employer's own site minutes before publishing: Animator (Adilisha, form open, deadline 4 Dec), Programme Policy Officer GPI (WFP Workday, 4 Dec 23:59 EAT, Apply open), Project Officer (Catholic Relief Services, Apply Before 4 Dec). All three were stored as 5 December; corrected to the employer's 4 December in the admin form, then published with an audit note naming the evidence. Live pages checked: open, "Deadline 4 December 2026", apply links present. FHI 360 Driver left unpublished (conflicting dates).

@@ -13,6 +13,7 @@ import {
   isValidMonetagZone,
 } from "@/lib/google-services";
 import { COOKIE_DOMAIN } from "@/lib/site-config";
+import { isSensitivePage, THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
 import { useT } from "@/components/LanguageProvider";
 import "./PrivacyControls.css";
 
@@ -57,6 +58,24 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
   const vignetteZone = isValidMonetagZone(monetagZones.vignette) ? monetagZones.vignette : null;
   const monetagEnabled = Boolean(inPagePushZone || vignetteZone);
   const servicesEnabled = analyticsEnabled || adsEnabled || monetagEnabled;
+  const pathname = usePathname();
+  // Unknown until the browser tells us the exact URL: load nothing until then.
+  const [sensitive, setSensitive] = useState(true);
+  const markLoaded = () => {
+    window[THIRD_PARTY_FLAG] = true;
+  };
+
+  useEffect(() => {
+    const isSensitive = isSensitivePage(window.location.pathname, window.location.search);
+    // Ad or analytics code already running in this page cannot be unloaded:
+    // reload so the sensitive page starts clean.
+    if (isSensitive && window[THIRD_PARTY_FLAG]) {
+      window.location.reload();
+      return;
+    }
+    const timer = window.setTimeout(() => setSensitive(isSensitive), 0);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -114,12 +133,13 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         `}
       </Script>
 
-      {consent === "accepted" && analyticsEnabled && (
+      {!sensitive && consent === "accepted" && analyticsEnabled && (
         <>
           <Script
             id="google-analytics-library"
             strategy="afterInteractive"
             src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(analyticsId)}`}
+            onLoad={markLoaded}
           />
           <Script id="google-analytics-config" strategy="afterInteractive">
             {`
@@ -142,32 +162,35 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         </>
       )}
 
-      {consent === "accepted" && adsEnabled && (
+      {!sensitive && consent === "accepted" && adsEnabled && (
         <Script
           id="google-adsense"
           async
           strategy="afterInteractive"
           crossOrigin="anonymous"
           src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
+          onLoad={markLoaded}
         />
       )}
 
       {/* Monetag funds free vacancy posting, so it loads for every visitor (D-032). */}
-      {hasLoadedConsent && inPagePushZone && (
+      {!sensitive && hasLoadedConsent && inPagePushZone && (
         <Script
           id="monetag-in-page-push"
           strategy="afterInteractive"
           data-zone={inPagePushZone}
           src="https://nap5k.com/tag.min.js"
+          onLoad={markLoaded}
         />
       )}
 
-      {hasLoadedConsent && vignetteZone && (
+      {!sensitive && hasLoadedConsent && vignetteZone && (
         <Script
           id="monetag-vignette"
           strategy="afterInteractive"
           data-zone={vignetteZone}
           src="https://n6wxm.com/vignette.min.js"
+          onLoad={markLoaded}
         />
       )}
 

@@ -5,6 +5,7 @@ import { parseAdminJob } from "@/lib/admin-job-input";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import slugUtils from "@/lib/job-slug";
 import prisma from "@/lib/prisma";
+import { hasInternalReviewText } from "@/lib/job-text";
 import { PUBLIC_JOBS_CACHE_TAG, getCategoryNames } from "@/lib/public-jobs";
 import { readProtectedJson } from "@/lib/request-security";
 
@@ -28,6 +29,9 @@ export async function POST(request) {
 
   const publish = body.publish !== false;
   const now = new Date();
+  if (publish && hasInternalReviewText(data.description)) {
+    return NextResponse.json({ error: "Replace the discovery note with the employer's job description before publishing." }, { status: 400 });
+  }
   if (publish && (!data.deadline || data.deadline < now)) {
     return NextResponse.json({ error: "A valid future application deadline is required before publishing." }, { status: 400 });
   }

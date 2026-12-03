@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { SITE_ORIGIN } = require("./runtime-config");
+const { openListingWhere } = require("../../lib/listing-expiry");
 const MAX_SUBSCRIBERS_PER_RUN = 50;
 const MAX_JOBS_PER_EMAIL = 12;
 
@@ -120,7 +121,7 @@ async function sendJobAlertDigests(prisma, fetchFn = fetch) {
         active: true,
         moderationStatus: "PUBLISHED",
         createdAt: { gt: subscriber.lastNotifiedAt },
-        deadline: { gte: new Date() },
+        AND: [openListingWhere(new Date())],
       },
       orderBy: { createdAt: "asc" },
       take: 100,

@@ -2,6 +2,15 @@
 
 Last updated: 3 December 2026
 
+## Batch B: Neon compute and collection continuity (3 December 2026)
+
+- Measured (Neon console, read-only): 8.57 CU-hours from 1 to 3 December, ~3.5 a day, ~105 a month against the free 100. Causes and changes in `docs/NEON-USAGE-AND-COLLECTION-QUEUE.md`.
+- Public job cache 30 s -> 5 min (`PUBLIC_JOBS_CACHE_SECONDS`); admin actions still refresh at once.
+- Job views buffered in memory and written in one transaction at most every 15 minutes (or 500 job-days); only published jobs counted at write time; a failed write keeps the counts. The view route no longer queries the database.
+- Durable, bounded collection queue (`scraper/lib/collection-queue.js`): probe first; queue each source's vacancies when the database is down or drops mid-run; replay oldest first through `saveJobs` (same publication rules, replay never archives missing jobs); 1 batch per source per day, 60 batches / 15 MB / 5 days max; kept between Actions runs with `actions/cache`; the run fails after 24 h of waiting so the owner is emailed.
+- Not changed (needs approval): production watchdog every 30 min -> hourly; database host.
+- Checks: `npm test` 511/511 on this branch, ESLint clean, `next build --webpack`. Local end-to-end: run with the database unreachable queued 2 vacancies (same-day rerun replaced the batch); next run with the database replayed the batch before scraping, saved both as PENDING_REVIEW like a live run, queue empty after. View endpoint returns 204 without writing; the home page renders.
+
 ## Job title/employer cleanup: dry run (3 December 2026)
 
 - Owner approved preparing evidence-backed corrections; applying to production still needs approval.

@@ -14,6 +14,15 @@ const SOURCE_CHECKS = [
   "The application email or link is the employer's own",
 ];
 
+// No official deadline (owner decision, 3 Dec 2026): the listing closes 14
+// days after the advert date, never shown as a deadline (lib/listing-expiry.js).
+const NO_DEADLINE_CHECKS = [
+  "The original advert is from the employer or an official source",
+  "Employer name and job title match the original advert",
+  "The original advert gives no closing date",
+  "The application email or link is the employer's own",
+];
+
 // Buttons that call an admin API, optionally after a confirmation or a typed
 // reason, then refresh the server-rendered list.
 //
@@ -40,18 +49,36 @@ export default function AdminRowActions({ actions, links = [] }) {
     }
     if (action.verifySource) {
       const review = action.review || {};
-      const { confirmed } = await ask({
+      const noDeadline = !review.deadline;
+      const employerLink = /^https:\/\//.test(review.applicationUrl || "") ? review.applicationUrl : "";
+      const { confirmed, values } = await ask({
         title: "Review and publish",
-        message: "Open the original advert and confirm each check. The vacancy goes live as soon as you publish.",
+        message: noDeadline
+          ? "No official closing date. It stays listed for 14 days from the advert date, then closes automatically. Add the employer's own advert as evidence."
+          : "Open the original advert and confirm each check. The vacancy goes live as soon as you publish.",
         details: [
           ["Job", review.title],
           ["Employer", review.company],
-          ["Closing date", review.deadline || "Not stated (cannot publish)"],
+          ["Closing date", review.deadline || "Application deadline not specified"],
           ["Source", review.source],
           ["Apply via", review.applicationUrl],
         ],
         link: review.sourceUrl ? { href: review.sourceUrl, label: "Open the original advert" } : null,
-        checks: SOURCE_CHECKS,
+        checks: noDeadline ? NO_DEADLINE_CHECKS : SOURCE_CHECKS,
+        fields: noDeadline
+          ? [
+              {
+                name: "evidenceUrl",
+                label: "Employer's own advert (link)",
+                type: "url",
+                required: true,
+                initial: employerLink,
+                hint: "Job boards and social media are not accepted.",
+              },
+              { name: "publishedOn", label: "Date on the advert", type: "date", hint: "Leave empty if the advert has no date: the listing then counts from when Daraja first found it." },
+              { name: "openUntilFilled", label: "The advert says \"Open until filled\"", type: "checkbox" },
+            ]
+          : undefined,
         confirmLabel: "Publish",
       });
       if (!confirmed) return;
@@ -59,7 +86,29 @@ export default function AdminRowActions({ actions, links = [] }) {
         ...body,
         sourceReviewed: true,
         note: "Administrator verified official source, original Ajira content, deadline and application method",
+        ...(noDeadline
+          ? {
+              noDeadlineConfirmed: true,
+              evidenceUrl: values.evidenceUrl,
+              publishedOn: values.publishedOn || undefined,
+              openUntilFilled: values.openUntilFilled === true,
+            }
+          : {}),
       };
+    }
+    if (action.extendListing) {
+      const { confirmed, values, reason } = await ask({
+        title: "Extend listing by 14 days",
+        message: `This vacancy has no official closing date. It is listed until ${action.extendListing.until}. Extend only if the employer's advert is still open today.`,
+        fields: [
+          { name: "evidenceUrl", label: "Employer's advert, checked today (link)", type: "url", required: true },
+          { name: "stillOpen", label: "I opened the advert today and it is still accepting applications", type: "checkbox", required: true },
+        ],
+        reason: { label: "Note (optional)", required: false },
+        confirmLabel: "Extend",
+      });
+      if (!confirmed) return;
+      body = { evidenceUrl: values.evidenceUrl, stillOpenConfirmed: values.stillOpen === true, note: reason };
     }
     if (action.askReason) {
       const { confirmed, reason } = await ask({

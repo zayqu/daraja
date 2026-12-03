@@ -9,7 +9,7 @@
 const fs = require("node:fs");
 const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
-const { CLEANUP_SOURCES, applyCleanupPlan, buildCleanupPlan } = require("../scraper/lib/job-cleanup");
+const { CLEANUP_SOURCES, applyCleanupPlan, buildCleanupPlan, buildDeadlinePlan } = require("../scraper/lib/job-cleanup");
 
 async function main() {
   const args = process.argv.slice(2);
@@ -24,9 +24,24 @@ async function main() {
       orderBy: [{ source: "asc" }, { createdAt: "asc" }],
     });
     const plan = buildCleanupPlan(jobs);
+    // Deadline time zone: current and upcoming records from any source.
+    const dated = await prisma.job.findMany({
+      where: { deadline: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, adminEditedAt: null },
+      select: { id: true, slug: true, source: true, title: true, deadline: true, active: true, moderationStatus: true, adminEditedAt: true },
+      orderBy: { deadline: "asc" },
+    });
+    const deadlines = buildDeadlinePlan(dated.map((job) => ({ ...job, live: job.active && job.moderationStatus === "PUBLISHED" })));
+    // Live records first.
+    deadlines.sort((a, b) => Number(b.live) - Number(a.live));
+    plan.auto.push(...deadlines);
+    console.log(`Deadline time zone corrections: ${deadlines.length} (${deadlines.filter((item) => item.live).length} live).`);
     console.log(`Checked ${jobs.length} jobs. Automatic corrections: ${plan.auto.length}. Need a person: ${plan.manual.length}.`);
     for (const item of plan.auto) {
       for (const field of Object.keys(item.change)) {
+        if (field === "deadline") {
+          console.log(`AUTO ${item.id} [${item.source}${item.live ? ", LIVE" : ""}] deadline: ${item.before.deadline} -> ${item.after.deadline} "${item.title}"`);
+          continue;
+        }
         console.log(`AUTO ${item.id} [${item.source}${item.active ? ", live" : ""}] ${field}: "${item.before[field]}" -> "${item.after[field]}" (${item.rules.join(", ")})`);
       }
     }

@@ -600,3 +600,18 @@ test("the employer's fuller description replaces the recruiter's excerpt with it
   assert.match(result.job.description, /Key Responsibilities\n\nGrow hub revenue\n\nCoach Jaza Stars/);
   assert.match(result.job.description, /Requirements\n\nDegree in Business/);
 });
+
+test("listing titles give one clean employer name (production examples, 2 Dec 2026)", () => {
+  const { splitTitleAndCompany } = require("../scraper/sources/verified-agency.js");
+  const source = { recruiterName: "Career Options Africa Group" };
+  const cases = [
+    ["Legal Officer at SimplePay Capital Limited November", "Legal Officer", "SimplePay Capital Limited"],
+    ["Community Feedback Assistant at WFP November 2026 at World Food Programme (WFP)", "Community Feedback Assistant", "World Food Programme (WFP)"],
+    ["Retail Branch Manager at Trident Retail Operations Ltd at Trident Retail Operations L", "Retail Branch Manager", "Trident Retail Operations Ltd"],
+    ["Inventory and Store Manager job in Finance at Ako Group Limited –", "Inventory and Store Manager", "Ako Group Limited"],
+    ["Hub Manager at Jaza Energy Inc October 2026", "Hub Manager", "Jaza Energy Inc"],
+  ];
+  for (const [raw, title, company] of cases) {
+    assert.deepEqual(splitTitleAndCompany(raw, "", source), { title, company }, raw);
+  }
+});

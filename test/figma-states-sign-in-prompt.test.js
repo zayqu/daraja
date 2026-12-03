@@ -75,7 +75,7 @@ test("the new state and prompt text has Kiswahili", async () => {
 
 test("candidate dashboard pages have Kiswahili for every translated string", async () => {
   const { translate } = await import(path.join(__dirname, "..", "lib", "i18n.js"));
-  const same = new Set(["Habari, {name}."]);
+  const same = new Set();
   for (const file of [
     "app/account/page.js",
     "app/account/jobs/page.js",
@@ -92,4 +92,36 @@ test("candidate dashboard pages have Kiswahili for every translated string", asy
       if (!same.has(key)) assert.notEqual(translate("sw", key), key, `${file}: ${key}`);
     }
   }
+});
+
+test("no native browser dialogs; one shared Daraja dialog", async () => {
+  const { readdir } = require("node:fs/promises");
+  async function walk(dir) {
+    const out = [];
+    for (const entry of await readdir(path.join(__dirname, "..", dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) out.push(...(await walk(rel)));
+      else if (rel.endsWith(".js")) out.push(rel);
+    }
+    return out;
+  }
+  for (const file of [...(await walk("app")), ...(await walk("components"))]) {
+    assert.doesNotMatch(await read(file), /window\.(alert|confirm|prompt)\(/, file);
+  }
+  const dialog = await read("components/ui/useDialog.js");
+  assert.match(dialog, /showModal\(\)/);
+  assert.doesNotMatch(dialog, /<form/);
+});
+
+test("English mode shows English greetings; Kiswahili lives in the dictionary", async () => {
+  const { translate } = await import(path.join(__dirname, "..", "lib", "i18n.js"));
+  assert.equal(translate("sw", "Hello, {name}.", { name: "Asha" }), "Habari, Asha.");
+  assert.equal(translate("en", "Hello, {name}.", { name: "Asha" }), "Hello, Asha.");
+  assert.equal(translate("sw", "Welcome, {company}", { company: "X" }), "Karibu, X");
+  assert.equal(translate("sw", "Work and opportunity,"), "Kazi na fursa,");
+  for (const file of ["app/admin/page.js", "app/employer/page.js", "app/account/page.js", "components/auth/AuthLayout.js", "components/ui/MobileDock.js", "app/page.js"]) {
+    const s = await read(file);
+    assert.doesNotMatch(s, /"Habari, Admin"|`Karibu, |t\("Kazi na fursa,"\)|"Kazi na fursa Tanzania"|t\("Karibu! /, file);
+  }
+  assert.match(await read("components/ui/MobileDock.js"), /<AppearanceSetting \/>/);
 });

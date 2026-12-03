@@ -4,6 +4,35 @@ This roadmap orders work by product dependency and production risk. Models may
 work in parallel only when the workstreams do not create conflicting schema or
 core-flow changes.
 
+## Post-launch improvement backlog (consolidated, 3 December 2026)
+
+Each item ships as its own tested pull request; production changes need owner approval.
+
+| Batch | Scope | Status |
+|---|---|---|
+| A | Review & publish dialog, shared dialogs, English mode, phone theme | PR #258, ready for release |
+| Expiry (D-045) | 14-day listing for verified jobs without an official deadline | PR #259 |
+| Cleanup | Evidence-backed title/employer corrections (dry run, audited apply) | PR #260, apply needs approval |
+| B | Neon compute savings, durable collection queue, monitoring split | PR #261 |
+| C | Advertising: reuse Monetag, non-intrusive labelled slots on public pages only, central kill switch, staging first | Not started |
+| D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Not started |
+| E | Form quality, security and data integrity (below) | Not started |
+| Figma | Final visual acceptance audit (no redesign) | Not started |
+
+### Batch E - Form quality, security and data integrity
+
+Audit every form: sign-up/sign-in, candidate profile, CV Builder, employer registration and profile, post/edit vacancy, admin job editing, categories, sources and settings.
+
+1. Date pickers for date fields.
+2. Structured, searchable Tanzania region and district selection; remote and hybrid supported; precise address and map pin optional (no paid map service).
+3. Numeric fields reject invalid input; whole numbers, money, percentages and ranges validated by meaning; salary minimum not above maximum.
+4. Email, phone and URL validation; sensible length limits.
+5. Required and optional fields clearly marked; clear inline messages; no duplicate submissions.
+6. Every rule enforced on the server too (frontend validation is not a security control); authorization, injection, unsafe URLs and data integrity checked.
+7. Shared form components consistent with Figma; keyboard, mobile, EN/SW, light/dark verified.
+
+A genuine critical security issue found on the way is fixed first, outside this batch.
+
 ## Figma redesign: closed for launch (2 December 2026)
 
 The launch-scope Figma redesign is complete and verified (see `PROGRESS.md`,

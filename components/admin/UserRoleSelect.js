@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import styles from "@/components/dashboard/dashboard.module.css";
+import useDialog from "@/components/ui/useDialog";
 
 const ROLES = [
   ["JOB_SEEKER", "Candidate"],
@@ -11,12 +12,13 @@ const ROLES = [
 ];
 
 export default function UserRoleSelect({ userId, role, locked }) {
+  const [dialog, ask] = useDialog();
   const router = useRouter();
   const [value, setValue] = useState(role);
   const [error, setError] = useState("");
 
   async function change(next) {
-    if (next === "ADMIN" && !window.confirm("Give this person full admin access to Daraja?")) return;
+    if (next === "ADMIN" && !(await ask({ title: "Give full admin access?", message: "This person will be able to publish jobs, verify employers and manage users.", confirmLabel: "Make admin", tone: "danger" })).confirmed) return;
     const previous = value;
     setValue(next);
     setError("");
@@ -50,6 +52,7 @@ export default function UserRoleSelect({ userId, role, locked }) {
         ))}
       </select>
       {error ? <span className={styles.subtle} role="alert" style={{ color: "var(--color-danger)" }}>{error}</span> : null}
+      {dialog}
     </>
   );
 }

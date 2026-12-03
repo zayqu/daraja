@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import useDialog from "@/components/ui/useDialog";
 import styles from "@/components/dashboard/dashboard.module.css";
 
 async function send(url, method, body) {
@@ -20,6 +21,7 @@ async function send(url, method, body) {
 
 // On/off switch used for "collect jobs" and "publish automatically".
 export function SourceSwitch({ id, name, field, value, confirmOff, disabled = false }) {
+  const [dialog, ask] = useDialog();
   const router = useRouter();
   const [on, setOn] = useState(value);
   const [busy, setBusy] = useState(false);
@@ -27,7 +29,7 @@ export function SourceSwitch({ id, name, field, value, confirmOff, disabled = fa
 
   async function toggle() {
     const next = !on;
-    if (!next && confirmOff && !window.confirm(confirmOff)) return;
+    if (!next && confirmOff && !(await ask({ title: `Turn off for ${name}?`, message: confirmOff, confirmLabel: "Turn off", tone: "danger" })).confirmed) return;
     setBusy(true);
     setError("");
     const { ok, payload } = await send(`/api/admin/sources/${id}`, "PATCH", { [field]: next });
@@ -52,6 +54,7 @@ export function SourceSwitch({ id, name, field, value, confirmOff, disabled = fa
         onClick={toggle}
       />
       {error ? <span className={styles.errorText} role="alert">{error}</span> : null}
+      {dialog}
     </>
   );
 }
@@ -163,6 +166,7 @@ export function SourceForm({ source = null, onDone }) {
 
 // Test / Edit / Delete for one configurable source.
 export function SourceActions({ source }) {
+  const [dialog, ask] = useDialog();
   const router = useRouter();
   const [mode, setMode] = useState("");
   const [busy, setBusy] = useState("");
@@ -181,7 +185,7 @@ export function SourceActions({ source }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Remove ${source.name}? Daraja stops collecting from it. Jobs already on the site stay until they close.`)) return;
+    if (!(await ask({ title: `Remove ${source.name}?`, message: "Daraja stops collecting from it. Jobs already on the site stay until they close.", confirmLabel: "Remove", tone: "danger" })).confirmed) return;
     setBusy("delete");
     const { ok, payload } = await send(`/api/admin/sources/${source.id}`, "DELETE", {});
     setBusy("");
@@ -233,6 +237,7 @@ export function SourceActions({ source }) {
           <SourceForm source={source} onDone={() => setMode("")} />
         </div>
       ) : null}
+      {dialog}
     </div>
   );
 }

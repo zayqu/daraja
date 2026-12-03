@@ -51,4 +51,8 @@ test("Admin-only discovery notes never reach public job pages and block publishi
   assert.equal(hasInternalReviewText("Duties: verify stock before publication of reports."), false);
   assert.match(read("lib/public-job.js"), /description: publicDescription\(job\.description\)/);
   assert.match(read("app/api/admin/jobs/[id]/moderate/route.js"), /if \(hasInternalReviewText\(pending\.description\)\)/);
+  assert.match(read("app/api/admin/jobs/route.js"), /if \(publish && hasInternalReviewText\(data\.description\)\)/);
+  assert.match(read("app/api/admin/jobs/[id]/route.js"), /existing\.moderationStatus === "PUBLISHED" && hasInternalReviewText\(data\.description\)/);
+  // Bulk publish stays blocked; discovery leads always go to review (never auto-published).
+  assert.match(read("app/api/admin/jobs/route.js"), /PUBLISHED/);
 });

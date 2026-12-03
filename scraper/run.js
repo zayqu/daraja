@@ -229,6 +229,9 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           const batch = enqueueBatch(source.id, prepared.jobs, { reason });
           queue.queued.push({ source: source.id, jobs: prepared.jobs.length, batch: batch?.name || null });
           warnings.push({ source: source.id, warning: `Database unavailable: ${prepared.jobs.length} vacancy(ies) queued for the next run` });
+          if (batch?.dropped?.length) {
+            warnings.push({ source: "collection-queue", warning: `Queue full or expired: dropped ${batch.dropped.length} old batch(es): ${batch.dropped.join(", ")}` });
+          }
           return { source: source.id, found: prepared.jobs.length, queued: prepared.jobs.length, created: 0, updated: 0 };
         };
         if (!dryRun && offline && prepared.jobs.length) queuedSummary = queueBatch("database unavailable at start");

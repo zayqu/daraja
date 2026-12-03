@@ -57,8 +57,26 @@ jobs:
             exit 1
           fi
 
+      # Batch B: vacancies collected while the database is unreachable wait
+      # here between runs (bounded; see scraper/lib/collection-queue.js).
+      - name: Restore collection queue
+        uses: actions/cache/restore@v4
+        with:
+          path: .scraper-queue
+          key: scraper-queue-${{ github.run_id }}
+          restore-keys: scraper-queue-
+
       - name: Run enabled source scrapers
-        run: npm run scrape
+        run: |
+          mkdir -p .scraper-queue && touch .scraper-queue/.keep
+          npm run scrape
+
+      - name: Save collection queue
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .scraper-queue
+          key: scraper-queue-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Preserve scraper health report
         if: always()

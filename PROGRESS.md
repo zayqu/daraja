@@ -2,6 +2,13 @@
 
 Last updated: 3 December 2026
 
+## Deadline time zone fix and urgent publications (3 December 2026)
+
+- Owner-approved publication of three vacancies closing 4 December, each rechecked on the employer's own site minutes before publishing: Animator (Adilisha, form open, deadline 4 Dec), Programme Policy Officer GPI (WFP Workday, 4 Dec 23:59 EAT, Apply open), Project Officer (Catholic Relief Services, Apply Before 4 Dec). All three were stored as 5 December; corrected to the employer's 4 December in the admin form, then published with an audit note naming the evidence. Live pages checked: open, "Deadline 4 December 2026", apply links present. FHI 360 Driver left unpublished (conflicting dates).
+- Root cause found: `parseDeadline` stored a closing day as 23:59:59 UTC, which is 02:59 the next day in Tanzania. Every scraped deadline showed one day late and stayed listed about 3 hours after closing (174 current records, 20 live, read-only count). Now 23:59:59 EAT (20:59:59 UTC), also for "expiring in N days". Records still listed by their source are corrected by the next scrape after release; admin-edited records are untouched. The rest goes with the data cleanup (needs approval).
+- Job page said "2 days left" on 3 December for a 4 December deadline (it counted hours). Now counts Tanzania calendar days like the job cards ("1 day left").
+- Checks: `npm test` 509/509, ESLint clean.
+
 ## Post-launch Batch A: job review, dialogs, language, phone theme (3 December 2026)
 
 - Why approvals stopped (read-only production queries): JOB_PUBLISHED audit entries were 23 on 13 November, none from 14 November to 2 December, 9 on 3 December. Nobody reviewed during the redesign/release period, and the typed "VERIFIED" prompt made each approval slow. The fursa-tanzania reader sends every lead to review by design (aggregator listings are discovery leads, not evidence). Pending on 3 December: 158 with an open deadline, 85 without a deadline (fursa-tanzania 147 + 76). Nothing was published or changed in production by this work.

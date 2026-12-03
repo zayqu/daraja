@@ -87,8 +87,15 @@ function parseDeadline(value) {
       ? null
       : utcEndOfDay(Number(named.year), month, Number(named.day));
   }
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  // A stated time is kept exactly. Without a stated zone it is Tanzania time
+  // (EAT, UTC+3), never the server's own zone.
+  let zoned = text.replace(/\bEAT\b|\bEast Africa(?:n)? Time\b/i, "GMT+0300");
+  if (!/(?:Z|[+-]\d{2}:?\d{2}|\bGMT\b|\bUTC\b)\s*$|GMT[+-]\d{4}/i.test(zoned)) {
+    zoned = /^\d{4}-\d{2}-\d{2}T/.test(zoned) ? `${zoned}+03:00` : `${zoned} GMT+0300`;
+  }
+  if (!/\b20\d{2}\b/.test(text)) return null;
+  const parsed = new Date(zoned);
+  return Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() < 2000 || parsed.getUTCFullYear() > 2100 ? null : parsed;
 }
 
 const NUMBER_WORDS = new Map([

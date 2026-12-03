@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { parseAdminJob } from "@/lib/admin-job-input";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import prisma from "@/lib/prisma";
+import { hasInternalReviewText } from "@/lib/job-text";
 import { PUBLIC_JOBS_CACHE_TAG, getCategoryNames } from "@/lib/public-jobs";
 import { readProtectedJson } from "@/lib/request-security";
 
@@ -31,6 +32,9 @@ export async function PATCH(request, { params }) {
 
   const { data, error: invalid } = parseAdminJob(body, await getCategoryNames());
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+  if (existing.moderationStatus === "PUBLISHED" && hasInternalReviewText(data.description)) {
+    return NextResponse.json({ error: "A published vacancy needs the employer's job description, not the discovery note." }, { status: 400 });
+  }
 
   const now = new Date();
   const stillOpen = Boolean(data.deadline && data.deadline.getTime() >= now.getTime());

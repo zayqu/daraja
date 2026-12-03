@@ -6,6 +6,7 @@ import NavIcon from "@/components/ui/NavIcon";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { getAdminQueueCounts } from "@/lib/admin-queue";
 import prisma from "@/lib/prisma";
+import { getServerT } from "@/lib/i18n-server";
 import sourceSettingsModule from "@/scraper/lib/source-settings";
 
 const { applySourceSettings, getSourceCatalog } = sourceSettingsModule;
@@ -73,6 +74,7 @@ function lastUpdateLabel(date, now) {
 // review queue, employers to verify and whether job sources are still bringing
 // in vacancies. Approving still goes through the editor checks (D-029).
 export default async function AdminOverviewPage() {
+  const { t } = await getServerT();
   await requireAdminPage("/admin");
   const now = new Date();
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
@@ -149,7 +151,7 @@ export default async function AdminOverviewPage() {
   return (
     <>
       <PageHeader
-        title="Habari, Admin"
+        title={t("Hello, {name}.", { name: "Admin" }).replace(/\.$/, "")}
         description={waiting.length ? `${waiting.join(" and ")} ${pendingCount + pendingEmployers === 1 ? "is" : "are"} waiting for you.` : "Nothing is waiting for you right now."}
         actions={
           <>

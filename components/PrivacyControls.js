@@ -13,6 +13,7 @@ import {
   isValidMonetagZone,
 } from "@/lib/google-services";
 import { COOKIE_DOMAIN } from "@/lib/site-config";
+import { useT } from "@/components/LanguageProvider";
 import "./PrivacyControls.css";
 
 function readConsent() {
@@ -46,6 +47,7 @@ function AnalyticsPageViews({ measurementId }) {
 }
 
 export default function PrivacyControls({ analyticsId, adsenseClient, monetagZones = {} }) {
+  const t = useT();
   const [consent, setConsent] = useState(null);
   const [hasLoadedConsent, setHasLoadedConsent] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -172,20 +174,20 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
       {hasLoadedConsent && (consent === null || isOpen) && (
         <section className="privacy-banner" aria-labelledby="privacy-title">
           <div className="privacy-copy">
-            <h2 id="privacy-title">Privacy choices</h2>
+            <h2 id="privacy-title">{t("Privacy choices")}</h2>
             <p>
-              <span className="privacy-more">Ads keep Daraja free for job seekers and employers. </span>
-              Accept to also allow analytics and Google ads.
-              <span className="privacy-more"> Job search and applications work either way.</span>{" "}
-              <Link href="/privacy">Privacy policy</Link>.
+              <span className="privacy-more">{t("Ads keep Daraja free for job seekers and employers.")} </span>
+              {t("Accept to also allow analytics and Google ads.")}
+              <span className="privacy-more"> {t("Job search and applications work either way.")}</span>{" "}
+              <Link href="/privacy">{t("Privacy policy")}</Link>.
             </p>
           </div>
           <div className="privacy-actions">
             <button type="button" className="privacy-secondary" onClick={() => saveConsent("rejected")}>
-              Decline
+              {t("Decline")}
             </button>
             <button type="button" className="privacy-primary" onClick={() => saveConsent("accepted")}>
-              Accept
+              {t("Accept")}
             </button>
           </div>
         </section>

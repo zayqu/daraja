@@ -591,12 +591,11 @@ export default function CvBuilder() {
         }
       />
 
-      <div className={styles.versions} role="tablist" aria-label={t("Your CVs")}>
+      <div className={styles.versions} role="group" aria-label={t("Your CVs")}>
         {cvs.map((item) => (
           <button
             type="button"
-            role="tab"
-            aria-selected={item.id === activeId}
+            aria-pressed={item.id === activeId}
             key={item.id}
             className={`${styles.version} ${item.id === activeId ? styles.versionActive : ""}`}
             onClick={() => setActiveId(item.id)}
@@ -997,7 +996,7 @@ export default function CvBuilder() {
                 ))}
               </div>
             </div>
-            <div className={`${styles.paper} cv-print-target`}>
+            <div className={`${styles.paper} cv-print-target`} tabIndex={0} role="region" aria-label={t("CV preview")}>
               <CvPreview cv={cv} />
             </div>
           </section>

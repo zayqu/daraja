@@ -49,7 +49,7 @@ export default async function SignInPage({ searchParams }) {
           <ProviderButton key={provider} provider={provider} callbackUrl={callbackUrl || "/account"} />
         ))}
         {social.length > 0 ? <div className={styles.divider}><span>{t("or")}</span></div> : null}
-        <EmailOption defaultOpen={Boolean(error) || social.length === 0}>
+        <EmailOption defaultOpen={Boolean(error) || social.length === 0 || params?.method === "email"}>
           <LoginForm callbackUrl={callbackUrl} initialError={error} />
         </EmailOption>
       </div>

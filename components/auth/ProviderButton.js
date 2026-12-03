@@ -1,6 +1,8 @@
-import { signIn } from "@/auth";
+"use client";
+
+import { signInWithProvider } from "@/app/actions/sign-in";
 import styles from "@/app/auth/auth.module.css";
-import { getServerT } from "@/lib/i18n-server";
+import { useT } from "@/components/LanguageProvider";
 import LastUsed from "./LastUsed";
 
 const ICONS = {
@@ -30,18 +32,14 @@ const LABELS = {
   linkedin: "Continue with LinkedIn",
 };
 
-// One owner for every social sign-in/sign-up button (Google, Apple, LinkedIn).
-// The OAuth flow itself stays inside Auth.js.
-export default async function ProviderButton({ provider, callbackUrl, label }) {
-  const { t } = await getServerT();
+// One owner for every social sign-in/sign-up button (Google, Apple, LinkedIn):
+// the sign-in and sign-up pages and the sign-in prompt on job pages. The OAuth
+// flow itself stays inside Auth.js (`signInWithProvider`).
+export default function ProviderButton({ provider, callbackUrl, label }) {
+  const t = useT();
   return (
     <LastUsed method={provider}>
-      <form
-        action={async () => {
-          "use server";
-          await signIn(provider, { redirectTo: callbackUrl });
-        }}
-      >
+      <form action={signInWithProvider.bind(null, provider, callbackUrl)}>
         <button className={`${styles.provider} ${styles[`provider_${provider}`] || ""}`} type="submit">
           <span className={styles.providerIcon}>{ICONS[provider]}</span>
           {t(label || LABELS[provider])}

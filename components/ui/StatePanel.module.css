@@ -23,18 +23,43 @@
   stroke-width: 3;
 }
 
+.icon {
+  width: 120px;
+  height: 120px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface-muted);
+}
+
+.icon > span {
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+}
+
 .mark circle,
 .mark path:last-child {
   stroke: #00c9a7;
 }
 
-.state h1 {
+.state h1,
+.state h2 {
   margin: var(--space-2) 0 0;
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 3vw, 2.1rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+/* In-page states (job list, apply sheet) use the Figma 22px title. */
+.state h2 {
+  font-size: 1.375rem;
 }
 
 .state p {
@@ -46,6 +71,10 @@
 
 .action {
   min-width: 240px;
+  border: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
   min-height: 52px;
   display: inline-flex;
   align-items: center;

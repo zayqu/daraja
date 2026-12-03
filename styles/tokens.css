@@ -22,8 +22,8 @@
   --color-focus: #f59e0b;
   --color-text: #0f1a2b;
   --color-text-secondary: #334155;
-  --color-text-muted: #64748b;
-  --color-text-faint: #94a3b8;
+  --color-text-muted: #5b6b80;
+  --color-text-faint: #637083;
 
   /* Status */
   --color-danger: #b42318;
@@ -136,7 +136,7 @@
   --color-text: #ffffff;
   --color-text-secondary: #d1d1d6;
   --color-text-muted: #98989f;
-  --color-text-faint: #636366;
+  --color-text-faint: #8e8e93;
   --color-danger: #ff6961;
   --color-danger-bg: #2c2c2e;
   --color-danger-border: #48484a;
@@ -172,7 +172,7 @@
     --color-text: #ffffff;
     --color-text-secondary: #d1d1d6;
     --color-text-muted: #98989f;
-    --color-text-faint: #636366;
+    --color-text-faint: #8e8e93;
     --color-danger: #ff6961;
     --color-danger-bg: #2c2c2e;
     --color-danger-border: #48484a;

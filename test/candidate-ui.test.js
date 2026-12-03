@@ -45,11 +45,11 @@ test("candidate pages share the candidate dashboard menu", async () => {
     assert.doesNotMatch(source, /CandidateAccountTabs|PublicSiteNav|<PageHero/, page);
   }
 
-  assert.match(account, /title="Dashboard"/);
-  assert.match(account, /title="Recent applications"/);
-  assert.match(account, /title="Saved jobs"/);
-  assert.match(account, /title="CV Builder"/);
-  assert.match(account, /title="Job alerts"/);
+  assert.match(account, /title=\{t\("Dashboard"\)\}/);
+  assert.match(account, /title=\{t\("Recent applications"\)\}/);
+  assert.match(account, /title=\{t\("Saved jobs"\)\}/);
+  assert.match(account, /title=\{t\("CV Builder"\)\}/);
+  assert.match(account, /title=\{t\("Job alerts"\)\}/);
   assert.match(account, /callbackUrl=\/account/);
   // Admins and employers are sent to their own dashboards.
   assert.match(account, /if \(home !== "\/account"\) redirect\(home\)/);
@@ -117,11 +117,11 @@ test("the Profile shows experience, skills and CVs from the candidate's own CVs"
   // Figma Desktop · Profile: header card, then experience beside skills and CVs.
   assert.match(page, /className=\{dash\.profileHero\}/);
   assert.match(page, /className=\{dash\.profileGrid\}/);
-  assert.match(page, /<Panel title="Work experience"/);
-  assert.match(page, /<Panel title="Skills">/);
-  assert.match(page, /title="My CVs"/);
+  assert.match(page, /<Panel title=\{t\("Work experience"\)\}/);
+  assert.match(page, /<Panel title=\{t\("Skills"\)\}>/);
+  assert.match(page, /title=\{t\("My CVs"\)\}/);
   assert.doesNotMatch(page, /searchParams/);
   assert.match(page, /where: \{ jobSeekerId: profile\.id \}/);
   assert.match(page, /normalizeCvContent\(master\.content\)/);
-  assert.match(page, /href: "\/account\/profile\/edit", label: "Edit profile"/);
+  assert.match(page, /href: "\/account\/profile\/edit", label: t\("Edit profile"\)/);
 });

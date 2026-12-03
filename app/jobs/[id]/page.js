@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import JobDetailPageClient from "./JobDetailPageClient";
+import { authProviders } from "@/auth";
 import { candidateCareerEnabled, employerPortalEnabled } from "@/lib/features";
 import ClosedJobNotice from "@/components/ClosedJobNotice";
 import {
@@ -44,6 +45,7 @@ export default async function JobDetailPage({ params }) {
         initialJob={serializePublicJob(job)}
         showEmployerCta={employerPortalEnabled()}
         applyOnDaraja={candidateCareerEnabled()}
+        signInProviders={authProviders}
       />
     </>
   );

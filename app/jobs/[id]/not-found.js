@@ -1,6 +1,6 @@
 import PublicSiteNav from "@/components/PublicSiteNav";
 import SiteFooter from "@/components/SiteFooter";
-import NotFoundState from "@/components/ui/NotFoundState";
+import StatePanel from "@/components/ui/StatePanel";
 import { getServerT } from "@/lib/i18n-server";
 
 export const metadata = {
@@ -14,7 +14,7 @@ export default async function JobNotFound() {
   return (
     <>
       <PublicSiteNav />
-      <NotFoundState
+      <StatePanel
         as="main"
         title={t("Page not found")}
         text={t("This job may have closed or the link is wrong.")}

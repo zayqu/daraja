@@ -6,8 +6,9 @@ import NavIcon from "@/components/ui/NavIcon";
 import dash from "@/components/dashboard/dashboard.module.css";
 import { candidateCareerEnabled, getCandidateUser } from "@/lib/candidate-access";
 import { candidateProfileSelect, profileProgress } from "@/lib/candidate-profile";
-import { normalizeCvContent } from "@/lib/cv-builder";
+import { filledExperience, normalizeCvContent } from "@/lib/cv-builder";
 import prisma from "@/lib/prisma";
+import { getServerT } from "@/lib/i18n-server";
 
 export const metadata = {
   title: "Profile",
@@ -32,6 +33,7 @@ function period(item) {
 // all from their own Master CV. Editing happens on /account/profile/edit and
 // in the CV Builder; the gear menu also leads to Account settings.
 export default async function CandidateProfilePage() {
+  const { t } = await getServerT();
   if (!candidateCareerEnabled()) notFound();
   const user = await getCandidateUser();
   if (!user) redirect("/auth/signin?callbackUrl=/account/profile");
@@ -50,13 +52,14 @@ export default async function CandidateProfilePage() {
     : [];
   const master = cvs.find((cv) => cv.kind === "MASTER") || cvs[0] || null;
   const content = master ? normalizeCvContent(master.content) : { experience: [], skills: [] };
+  const experience = filledExperience(content.experience);
   const name = profile?.fullName || user.name || user.email.split("@")[0];
   const progress = profileProgress(profile);
-  const cvBuilder = <Link className={dash.button} href="/account/career/cv">Open CV Builder</Link>;
+  const cvBuilder = <Link className={dash.button} href="/account/career/cv">{t("Open CV Builder")}</Link>;
 
   return (
     <>
-      <section className={dash.profileHero} aria-label="Your profile">
+      <section className={dash.profileHero} aria-label={t("Your profile")}>
         <div className={dash.profileCover} aria-hidden="true" />
         <div className={dash.profileBody}>
           <span className={dash.profileAvatar} aria-hidden="true">{initialsOf(name)}</span>
@@ -73,12 +76,12 @@ export default async function CandidateProfilePage() {
           <div className={dash.profileActions}>
             <Link className={dash.button} href="/account/profile/edit">
               <NavIcon name="edit" size={16} />
-              Edit profile
+              {t("Edit profile")}
             </Link>
             <ProfileMenu
               items={[
-                { href: "/account/profile/edit", label: "Edit profile", icon: "user" },
-                { href: "/account/settings", label: "Account settings", icon: "settings" },
+                { href: "/account/profile/edit", label: t("Edit profile"), icon: "user" },
+                { href: "/account/settings", label: t("Account settings"), icon: "settings" },
               ]}
             />
           </div>
@@ -88,23 +91,23 @@ export default async function CandidateProfilePage() {
       {progress.complete < progress.total ? (
         <Notice
           tone="warning"
-          title={`Your profile is ${progress.complete} of ${progress.total} complete`}
-          action={<Link className={dash.linkArrow} href="/account/profile/edit">Complete →</Link>}
+          title={t("Your profile is {done} of {total} complete", { done: progress.complete, total: progress.total })}
+          action={<Link className={dash.linkArrow} href="/account/profile/edit">{t("Complete →")}</Link>}
         >
-          A complete profile fills your CV for you and helps employers understand you when you apply.
+          {t("A complete profile fills your CV for you and helps employers understand you when you apply.")}
         </Notice>
       ) : null}
 
       <div className={dash.profileGrid}>
-        <Panel title="Work experience" actions={content.experience.length ? <Link className={dash.linkArrow} href="/account/career/cv">Open CV Builder</Link> : null}>
-          {content.experience.length ? (
+        <Panel title={t("Work experience")} actions={experience.length ? <Link className={dash.linkArrow} href="/account/career/cv">{t("Open CV Builder")}</Link> : null}>
+          {experience.length ? (
             <ul className={dash.experienceList}>
-              {content.experience.map((item, index) => (
+              {experience.map((item, index) => (
                 <li key={`${item.role}-${index}`}>
                   <span className={dash.experienceMark} aria-hidden="true">{initialsOf(item.role || item.employer)}</span>
                   <div>
                     <div className={dash.experienceHead}>
-                      <strong>{item.role || "Role"}</strong>
+                      <strong>{item.role || item.employer}</strong>
                       <span>{period(item)}</span>
                     </div>
                     <span className={dash.experienceMeta}>
@@ -123,15 +126,15 @@ export default async function CandidateProfilePage() {
             </ul>
           ) : (
             <EmptyState
-              title="No work experience yet"
-              text="Add your experience once in the CV Builder; it shows here and in every CV you make."
+              title={t("No work experience yet")}
+              text={t("Add your experience once in the CV Builder; it shows here and in every CV you make.")}
               action={cvBuilder}
             />
           )}
         </Panel>
 
         <div className={dash.profileSide}>
-          <Panel title="Skills">
+          <Panel title={t("Skills")}>
             {content.skills.length ? (
               <div className={dash.skillPills}>
                 {content.skills.map((skill) => (
@@ -140,16 +143,16 @@ export default async function CandidateProfilePage() {
               </div>
             ) : (
               <EmptyState
-                title="No skills yet"
-                text="Add 6 to 12 skills in the CV Builder so employers can see what you do best."
+                title={t("No skills yet")}
+                text={t("Add 6 to 12 skills in the CV Builder so employers can see what you do best.")}
                 action={cvBuilder}
               />
             )}
           </Panel>
 
           <Panel
-            title="My CVs"
-            actions={<Link className={dash.buttonPrimary} href="/account/career/cv">New CV</Link>}
+            title={t("My CVs")}
+            actions={<Link className={dash.buttonPrimary} href="/account/career/cv">{t("New CV")}</Link>}
           >
             {cvs.length ? (
               <ul className={dash.cvList}>
@@ -158,14 +161,14 @@ export default async function CandidateProfilePage() {
                     <NavIcon name="document" size={20} />
                     <Link href="/account/career/cv">
                       <strong>{cv.name}</strong>
-                      <span>Updated {formatDate(cv.updatedAt)}</span>
+                      <span>{t("Updated {date}", { date: formatDate(cv.updatedAt) })}</span>
                     </Link>
                     <Badge tone={cv.atsScore >= 70 ? "green" : "amber"}>ATS {cv.atsScore}</Badge>
                   </li>
                 ))}
               </ul>
             ) : (
-              <EmptyState title="No CVs yet" text="Build an ATS-ready CV from your profile, then tailor a copy for each job." action={cvBuilder} />
+              <EmptyState title={t("No CVs yet")} text={t("Build an ATS-ready CV from your profile, then tailor a copy for each job.")} action={cvBuilder} />
             )}
           </Panel>
         </div>

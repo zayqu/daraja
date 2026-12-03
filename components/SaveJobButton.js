@@ -3,18 +3,20 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useT } from "@/components/LanguageProvider";
+import SignInPrompt from "@/components/auth/SignInPrompt";
 
 // Saves a job to the signed-in user's "Saved jobs" (and removes it again).
 // When `initialSaved` is not given (public job pages), the button asks the
 // saved-jobs API once: it hides itself when the feature is switched off or the
-// account has no "Saved jobs" page (admins, employers), and sends signed-out
-// visitors to sign in first.
+// account has no "Saved jobs" page (admins, employers), and offers signed-out
+// visitors the sign-in prompt (Figma 30h), coming back to this page after.
 export default function SaveJobButton({
   jobId,
   initialSaved,
   className,
   refreshOnChange = false,
   savedLabel = "Saved ✓ (remove)",
+  signInProviders = [],
 }) {
   const t = useT();
   const router = useRouter();
@@ -22,6 +24,8 @@ export default function SaveJobButton({
   const known = typeof initialSaved === "boolean";
   const [state, setState] = useState(known ? (initialSaved ? "saved" : "idle") : "checking");
   const [error, setError] = useState("");
+  const [prompt, setPrompt] = useState(false);
+  const returnTo = pathname || "/jobs";
 
   useEffect(() => {
     if (known) return undefined;
@@ -47,7 +51,7 @@ export default function SaveJobButton({
 
   async function toggle() {
     if (state === "signedOut") {
-      router.push(`/auth/signin?callbackUrl=${encodeURIComponent(pathname || "/jobs")}`);
+      setPrompt(true);
       return;
     }
     const saving = state !== "saved";
@@ -61,7 +65,7 @@ export default function SaveJobButton({
       });
       if (response.status === 401) {
         setState("signedOut");
-        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(pathname || "/jobs")}`);
+        setPrompt(true);
         return;
       }
       const payload = await response.json().catch(() => ({}));
@@ -88,6 +92,15 @@ export default function SaveJobButton({
         {state === "busy" ? t("Saving…") : state === "saved" ? savedLabel : t("Save job")}
       </button>
       {error ? <span role="alert">{error}</span> : null}
+      {state === "signedOut" ? (
+        <SignInPrompt
+          open={prompt}
+          onClose={() => setPrompt(false)}
+          reason="save"
+          callbackUrl={returnTo}
+          providers={signInProviders}
+        />
+      ) : null}
     </>
   );
 }

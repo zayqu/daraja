@@ -748,3 +748,18 @@ An application stores the CV exactly as sent (`cvSnapshot`) and its scores at
 that moment; later edits or deleting the CV do not change it. Employers see
 applicants only for their own vacancies (`/employer/vacancies/[id]/applicants`)
 and set a status the candidate sees in My jobs; only the candidate withdraws.
+
+
+## D-044 - Redesign closed; design freeze; Messages, Community and Freelancer after launch
+
+**Status:** accepted (owner decision, 2 December 2026)
+
+The launch-scope Figma redesign is verified and closed. Community, Messages
+and Freelancer move to the post-launch release and stay on the roadmap (see
+`ROADMAP.md`); their Figma frames are not shown as working features before
+their backends exist. Phone-app splash screens, native permission screens and
+SMS sign-in are outside the web release. Future interface changes must answer
+a real customer need, an accessibility or operational problem, or a measurable
+commercial improvement. Where Figma conflicts with accessibility (text
+contrast) or a standing owner rule (D-041 sign-in order), the requirement wins
+and the difference is recorded in `PROGRESS.md`.

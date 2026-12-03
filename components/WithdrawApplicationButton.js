@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "@/components/dashboard/dashboard.module.css";
+import { useT } from "@/components/LanguageProvider";
 
 // Lets a candidate withdraw a Daraja-managed application that is still being
 // considered (the API only allows "Sent" and "In review" applications).
 export default function WithdrawApplicationButton({ applicationId, title }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function withdraw() {
-    if (!window.confirm(`Withdraw your application for "${title}"?`)) return;
+    if (!window.confirm(t("Withdraw your application for \"{title}\"?", { title }))) return;
     setBusy(true);
     setError("");
     try {
@@ -33,7 +35,7 @@ export default function WithdrawApplicationButton({ applicationId, title }) {
   return (
     <>
       <button type="button" className={styles.buttonGhost} onClick={withdraw} disabled={busy}>
-        {busy ? "Withdrawing…" : "Withdraw"}
+        {busy ? t("Withdrawing…") : t("Withdraw")}
       </button>
       {error ? <span className={styles.errorText} role="alert">{error}</span> : null}
     </>

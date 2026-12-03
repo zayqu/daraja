@@ -44,7 +44,7 @@ test("sign-in screens follow the owner's standing rules", async () => {
   // Email sits behind a "Continue with email" button with no visible fields by default.
   assert.match(email, /Continue with email/);
   assert.match(email, /useState\(defaultOpen\)/);
-  assert.match(signIn, /<EmailOption defaultOpen=\{Boolean\(error\) \|\| social\.length === 0\}>/);
+  assert.match(signIn, /<EmailOption defaultOpen=\{Boolean\(error\) \|\| social\.length === 0 \|\| params\?\.method === "email"\}>/);
   assert.match(form, /<EmailOption label="Sign up with email"/);
   // "Last used" badge, remembered on this device only.
   assert.match(lastUsed, /Last used/);
@@ -76,7 +76,8 @@ test("LinkedIn sign-in is identity-only and does not request posting permission"
   const button = await read("components/auth/ProviderButton.js");
   assert.match(auth, /scope: "openid profile email"/);
   assert.doesNotMatch(auth, /w_member_social/);
-  assert.match(button, /signIn\(provider, \{ redirectTo: callbackUrl \}\)/);
+  assert.match(await read("app/actions/sign-in.js"), /signIn\(provider, \{ redirectTo: safeRedirectPath\(callbackUrl, "\/account"\) \}\)/);
+  assert.match(button, /signInWithProvider\.bind\(null, provider, callbackUrl\)/);
   assert.match(button, /linkedin: "Continue with LinkedIn"/);
 });
 

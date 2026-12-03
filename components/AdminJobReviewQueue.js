@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import styles from "./AdminJobReviewQueue.module.css";
 
 function formatDate(value) {
@@ -170,6 +171,7 @@ function ReviewItem({ job, onDone }) {
 
 // Vacancies waiting for an administrator's decision (overview page).
 export default function AdminJobReviewQueue({ jobs }) {
+  const router = useRouter();
   const [items, setItems] = useState(jobs);
 
   if (!items.length) {
@@ -182,7 +184,11 @@ export default function AdminJobReviewQueue({ jobs }) {
         <ReviewItem
           key={job.id}
           job={job}
-          onDone={(id) => setItems((current) => current.filter((item) => item.id !== id))}
+          onDone={(id) => {
+            setItems((current) => current.filter((item) => item.id !== id));
+            // Keep the overview header, counts and live-vacancy card in step.
+            router.refresh();
+          }}
         />
       ))}
     </ul>

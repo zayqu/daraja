@@ -1,5 +1,7 @@
 "use client";
 
+import { filledExperience } from "@/lib/cv-builder";
+
 const LABELS = {
   en: {
     summary: "Professional summary",
@@ -61,15 +63,15 @@ export default function CvPreview({ cv }) {
         </section>
       ) : null,
     experience:
-      content.experience?.length ? (
+      filledExperience(content.experience).length ? (
         <section>
           <h2>{labels.experience}</h2>
-          {content.experience.map((item, index) => (
+          {filledExperience(content.experience).map((item, index) => (
             <article key={index}>
               <div className="cv-row">
                 <div>
-                  <h3>{item.role || "Role"}</h3>
-                  <strong>{item.employer}</strong>
+                  <h3>{item.role || item.employer}</h3>
+                  {item.role ? <strong>{item.employer}</strong> : null}
                   {item.location ? <span> · {item.location}</span> : null}
                 </div>
                 <span className="cv-date">{dateRange(item, labels.present)}</span>

@@ -84,3 +84,30 @@ test("Runner wiring: probe first, replay before scraping, queue on outage, never
   assert.match(workflow, /actions\/cache\/restore@v4/);
   assert.match(workflow, /actions\/cache\/save@v4/);
 });
+
+test("A run killed mid-write leaves no batch to replay, and the leftover is cleaned", () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, ".batch-1-ajira.json.tmp"), "{\"half\":");
+  assert.equal(queue.queueStatus(dir).batches, 0);
+  queue.prune(dir, Date.now());
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test("Retrying the same batch is safe: replay goes through saveJobs, which updates by source and sourceId", async () => {
+  const dir = tmp();
+  const now = Date.UTC(2026, 11, 3, 9);
+  queue.enqueueBatch("ajira", [job(1)], { dir, now });
+  const saved = new Map();
+  let attempts = 0;
+  const flakySave = async (_p, jobs, source) => {
+    attempts += 1;
+    for (const item of jobs) saved.set(`${source}:${item.sourceId}`, item);
+    if (attempts === 1) throw Object.assign(new Error("Connection terminated unexpectedly"), { code: "P1017" });
+    return { updated: jobs.length };
+  };
+  await queue.drainQueue({}, flakySave, { dir, now, log: {} });
+  assert.equal(queue.queueStatus(dir).batches, 1, "kept after the partial failure");
+  await queue.drainQueue({}, flakySave, { dir, now, log: {} });
+  assert.equal(queue.queueStatus(dir).batches, 0);
+  assert.equal(saved.size, 1, "no duplicate records from the retry");
+});

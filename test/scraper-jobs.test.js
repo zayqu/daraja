@@ -33,9 +33,9 @@ test("cleanDescription removes fields already displayed by the job page", () => 
   );
 });
 
-test("parseDeadline parses Ajira day/month/year dates at end of day UTC", () => {
-  assert.equal(parseDeadline("25/07/2026").toISOString(), "2026-07-25T23:59:59.000Z");
-  assert.equal(parseDeadline("31 July 2026").toISOString(), "2026-07-31T23:59:59.000Z");
+test("parseDeadline parses Ajira day/month/year dates at end of day in Tanzania", () => {
+  assert.equal(parseDeadline("25/07/2026").toISOString(), "2026-07-25T20:59:59.000Z");
+  assert.equal(parseDeadline("31 July 2026").toISOString(), "2026-07-31T20:59:59.000Z");
   assert.equal(parseDeadline("31-02-2026"), null);
   assert.equal(parseDeadline("not a date"), null);
 });
@@ -89,7 +89,7 @@ test("normalizeJob keeps source, application and media fields separate", () => {
 
   assert.equal(job.title, "ICT Officer");
   assert.equal(job.company, "Ministry of Example");
-  assert.equal(job.deadline.toISOString(), "2099-12-31T23:59:59.000Z");
+  assert.equal(job.deadline.toISOString(), "2099-12-31T20:59:59.000Z");
   assert.equal(job.sourceUrl, "https://portal.ajira.go.tz/vacancies/42");
   assert.equal(job.applicationUrl, "https://portal.ajira.go.tz/auth/login");
   assert.equal(job.companyLogo, "https://portal.ajira.go.tz/assets/logo.png");
@@ -138,10 +138,10 @@ test("extractExperience keeps only experience the vacancy states", () => {
 });
 
 test("parseDeadline reads Swahili and long-form English dates", () => {
-  assert.equal(parseDeadline("30 Oktoba 2026").toISOString(), "2026-10-30T23:59:59.000Z");
-  assert.equal(parseDeadline("Tarehe 5 Novemba 2026").toISOString(), "2026-11-05T23:59:59.000Z");
-  assert.equal(parseDeadline("30th October, 2026").toISOString(), "2026-10-30T23:59:59.000Z");
-  assert.equal(parseDeadline("October 30, 2026").toISOString(), "2026-10-30T23:59:59.000Z");
+  assert.equal(parseDeadline("30 Oktoba 2026").toISOString(), "2026-10-30T20:59:59.000Z");
+  assert.equal(parseDeadline("Tarehe 5 Novemba 2026").toISOString(), "2026-11-05T20:59:59.000Z");
+  assert.equal(parseDeadline("30th October, 2026").toISOString(), "2026-10-30T20:59:59.000Z");
+  assert.equal(parseDeadline("October 30, 2026").toISOString(), "2026-10-30T20:59:59.000Z");
   assert.equal(parseDeadline("31 Februari 2026"), null);
 });
 
@@ -176,4 +176,14 @@ test("normalizeJob drops vacancies with no stated employer", () => {
   assert.equal(job.experienceMinYears, 4);
   assert.equal(job.experienceMaxYears, 6);
   assert.equal(job.type, "FULL_TIME");
+});
+
+test("Scraped closing days end at 23:59:59 in Tanzania, not UTC", () => {
+  const { parseDeadline } = require("../scraper/lib/jobs");
+  // 4 December 2026 closes at 23:59:59 EAT = 20:59:59 UTC, so it never shows as 5 December.
+  assert.equal(parseDeadline("4 December 2026").toISOString(), "2026-12-04T20:59:59.000Z");
+  assert.equal(parseDeadline("2026-12-04").toISOString(), "2026-12-04T20:59:59.000Z");
+  assert.equal(parseDeadline("31 February 2026"), null);
+  const page = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "app/jobs/[id]/JobDetailPageClient.js"), "utf8");
+  assert.match(page, /const day = \(time\) => Math\.floor\(\(time \+ EAT\) \/ 86400000\);/);
 });

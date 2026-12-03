@@ -196,3 +196,7 @@ Current intended topology:
 
 Do not move the production database into shared cPanel merely to colocate the
 stack. That would be a separate high-risk migration requiring explicit review.
+
+
+## Daraja strategic alignment
+Read `DARAJA_STRATEGY.md` at task start alongside the existing mandatory reading. Use it to assess business priority; it does not override security, architecture, approved scope, or the existing work loop.

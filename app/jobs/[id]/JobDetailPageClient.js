@@ -1,5 +1,6 @@
 "use client";
 
+import { THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
 import { useState, useEffect, useCallback } from "react";
 import formatJobTitle from "@/lib/job-title.cjs";
 import Link from "next/link";
@@ -274,7 +275,17 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
   function renderApplyAction() {
     if (canApplyOnDaraja) {
       return (
-        <button type="button" className={styles.primaryAction} onClick={() => setApplyOpen(true)}>
+        <button type="button" className={styles.primaryAction} onClick={() => {
+          // Ad code already in this page could read the CV in the sheet:
+          // open it on a fresh page instead (no third-party scripts with ?apply=1).
+          if (window[THIRD_PARTY_FLAG]) {
+            // A full page load is the point here, so not router.push().
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign(`${window.location.origin}${window.location.pathname}?apply=1`);
+            return;
+          }
+          setApplyOpen(true);
+        }}>
           {t("Apply with Daraja CV")}
         </button>
       );

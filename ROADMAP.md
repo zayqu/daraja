@@ -4,6 +4,27 @@ This roadmap orders work by product dependency and production risk. Models may
 work in parallel only when the workstreams do not create conflicting schema or
 core-flow changes.
 
+## Figma redesign: closed for launch (2 December 2026)
+
+The launch-scope Figma redesign is complete and verified (see `PROGRESS.md`,
+2 December 2026). From now on the interface is frozen (D-044): changes need a
+real customer need, an accessibility or operational problem, or a measurable
+commercial improvement.
+
+Deferred to the post-launch release ("Phase 2" in the owner's plan), still on
+the roadmap:
+
+| Module | Figma frames | Needs before it can ship | Why it waits |
+|---|---|---|---|
+| Messages | UI 40-42, Desktop/Tablet · Messages | Conversation and message tables, employer-candidate permission rules, abuse reporting, notification email, a Neon restore point | New data about private conversations; must not delay the job marketplace launch |
+| Community | UI 51-54, Desktop/Tablet · Community | Posts, comments and follows tables, moderation queue and rules, reporting, admin tools | Public user content needs moderation before it goes live |
+| Freelancer | UI 90-92, Desktop · Freelancer overview / find work | Freelance project and proposal tables, client accounts, payments (Phase 5) | Part of Phase 4; depends on payments and trust rules |
+| Saved-job closing reminders | My jobs reminder ("we remind you three days before") | Reminder email job and opt-in setting | Not built; the page shows the existing job-alert message instead of promising reminders |
+
+Out of scope for the web release: phone-app splash and onboarding screens,
+native location/notification permission screens and SMS code sign-in (Phase 7
+native apps).
+
 ## Phase 0 - Security, privacy and production protection
 
 Goal: establish a dependable baseline before expanding into more sensitive

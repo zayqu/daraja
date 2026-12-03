@@ -29,7 +29,21 @@ export default async function AdminEditJobPage({ params, searchParams }) {
   const moderate = `/api/admin/jobs/${job.id}/moderate`;
   const statusActions = [
     ...(job.moderationStatus !== "PUBLISHED" || !job.active
-      ? [{ label: "Publish", url: moderate, body: { status: "PUBLISHED" }, tone: "primary" }]
+      ? [{
+          label: "Review & publish",
+          url: moderate,
+          body: { status: "PUBLISHED" },
+          verifySource: true,
+          review: {
+            title: job.title,
+            company: job.company,
+            deadline: job.deadline ? formatDate(job.deadline) : "",
+            source: job.source,
+            sourceUrl: job.sourceUrl || "",
+            applicationUrl: (job.applicationUrl || "").replace(/^mailto:/, ""),
+          },
+          tone: "primary",
+        }]
       : []),
     ...(job.moderationStatus !== "ARCHIVED"
       ? [{ label: "Archive", url: moderate, body: { status: "ARCHIVED" }, askReason: "Why is this job being removed from the site?" }]

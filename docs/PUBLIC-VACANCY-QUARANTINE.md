@@ -9,7 +9,9 @@ What was verified for the 22: employer, title, closing date and apply link (admi
 - Public pages, meta descriptions and JobPosting markup never show these notes (`lib/job-text.js`, applied in `findPublicJob`). The page says the full description is in the employer's advert and keeps Apply.
 - Publishing is refused while the description still contains the discovery note.
 
-## Reversible quarantine (prepared, not run: needs owner approval)
+## Reversible quarantine (run 3 December on owner instruction: 19 records)
+
+The three urgent jobs got real descriptions first, so 19 were quarantined. The statement used was the single-statement form of the SQL below (UPDATE ... RETURNING feeding the AuditEvent insert); 19 rows returned.
 
 Takes the 22 off the public site without losing anything. Run in the Neon SQL editor (database `daraja`):
 

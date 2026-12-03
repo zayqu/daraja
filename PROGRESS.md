@@ -2,6 +2,13 @@
 
 Last updated: 2 December 2026
 
+## Selcom offline status contract (30 November 2026)
+
+- Workstream E: Draft PR #254 adds pure `lib/payments/selcom-order-status.mjs` plus `test/selcom-order-status.test.mjs` against current master. No network requests, Selcom sandbox URL guesses, credentials, checkouts, webhook routes, database schema changes or entitlement activation.
+- The contract distinguishes Selcom Checkout API request result `SUCCESS` from the underlying `payment_status=COMPLETED`, checks expected order ID, TZS amount, optional currency and provider references; it returns only `READY_FOR_VERIFICATION`, not paid/active. Pending, rejected, mismatched and ambiguous responses remain fail-closed. The authorized, idempotent settlement owner is not yet built.
+- Reuse existing payment owner concepts from drafts #74 (entitlements) and #226 (AzamPay). Package/provider requirements and onboarding gates are in docs PR #253; Selcom merchant Checkout sandbox URL and credentials remain unverified.
+- Validation: focused regression file added; GitHub CI to determine full test/lint/build result. No production data writes or payment activity.
+
 
 
 ## Release preparation: signed-in journeys, Figma check, accessibility, security (2 December 2026)

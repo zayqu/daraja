@@ -24,6 +24,7 @@ import {
 } from "@/components/dashboard/DashboardUi";
 import dash from "@/components/dashboard/dashboard.module.css";
 import prisma from "@/lib/prisma";
+import { getServerT } from "@/lib/i18n-server";
 
 export const metadata = {
   title: "My account",
@@ -77,6 +78,7 @@ async function loadCandidateDashboard(userId, now) {
 
 export default async function AccountPage() {
   const session = await auth();
+  const { t } = await getServerT();
   if (!session?.user?.id) {
     redirect("/auth/signin?callbackUrl=/account");
   }
@@ -94,16 +96,16 @@ export default async function AccountPage() {
   if (!careerEnabled) {
     return (
       <>
-        <PageHeader title="Dashboard" description="Manage your job alerts and account." />
+        <PageHeader title={t("Dashboard")} description={t("Manage your job alerts and account.")} />
         <div className={dash.overviewBottom}>
-          <ListCard title="Job alerts" footer={<Link href="/account/alerts">Manage job alerts →</Link>}>
+          <ListCard title={t("Job alerts")} footer={<Link href="/account/alerts">{t("Manage job alerts →")}</Link>}>
             <EmptyState
-              title={alert?.active ? "Your job alerts are on" : "Job alerts are off"}
-              text="Choose the kinds of jobs Daraja should email you about."
+              title={alert?.active ? t("Your job alerts are on") : t("Job alerts are off")}
+              text={t("Choose the kinds of jobs Daraja should email you about.")}
             />
           </ListCard>
-          <ListCard title="Account" footer={<Link href="/account/settings">Settings →</Link>}>
-            <EmptyState title={session.user.email} text="Update your password, download your data or sign out." />
+          <ListCard title={t("Account")} footer={<Link href="/account/settings">{t("Settings →")}</Link>}>
+            <EmptyState title={session.user.email} text={t("Update your password, download your data or sign out.")} />
           </ListCard>
         </div>
       </>
@@ -124,39 +126,39 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description={`${firstName ? `Welcome back, ${firstName}. ` : ""}Here is your job search at a glance.`}
-        actions={<Link className={dash.buttonPrimary} href="/jobs">Find jobs</Link>}
+        title={t("Dashboard")}
+        description={`${firstName ? `${t("Habari, {name}.", { name: firstName })} ` : ""}${t("Here is your job search at a glance.")}`}
+        actions={<Link className={dash.buttonPrimary} href="/jobs">{t("Find jobs")}</Link>}
       />
 
       {progress.complete < progress.total ? (
         <Notice
           tone="info"
-          title={`Your profile is ${progress.complete} of ${progress.total} complete`}
-          action={<Link className={dash.linkArrow} href="/account/profile">Complete your profile →</Link>}
+          title={t("Your profile is {done} of {total} complete", { done: progress.complete, total: progress.total })}
+          action={<Link className={dash.linkArrow} href="/account/profile">{t("Complete your profile →")}</Link>}
         >
-          A complete profile fills your CV for you and helps employers understand you when you apply.
+          {t("A complete profile fills your CV for you and helps employers understand you when you apply.")}
         </Notice>
       ) : null}
 
       <div className={dash.overviewTop}>
         <HighlightStats
           items={[
-            { icon: "document", value: applicationTotal, label: "Applications sent", href: "/account/jobs?tab=applied" },
-            { icon: "bookmark", value: data.savedCount, label: "Saved jobs", href: "/account/jobs?tab=saved" },
+            { icon: "document", value: applicationTotal, label: t("Applications sent"), href: "/account/jobs?tab=applied" },
+            { icon: "bookmark", value: data.savedCount, label: t("Saved jobs"), href: "/account/jobs?tab=saved" },
           ]}
         />
         <DonutCard
-          title="Your applications"
+          title={t("Your applications")}
           segments={[
-            { label: "In review", value: groups.review, tone: "amber" },
-            { label: "Shortlisted", value: groups.shortlisted, tone: "teal" },
-            { label: "Not selected", value: groups.closed, tone: "red" },
-            { label: "Withdrawn", value: groups.withdrawn, tone: "gray" },
+            { label: t("In review"), value: groups.review, tone: "amber" },
+            { label: t("Shortlisted"), value: groups.shortlisted, tone: "teal" },
+            { label: t("Not selected"), value: groups.closed, tone: "red" },
+            { label: t("Withdrawn"), value: groups.withdrawn, tone: "gray" },
           ]}
-          footer={<Link href="/account/jobs?tab=applied">View all applications →</Link>}
+          footer={<Link href="/account/jobs?tab=applied">{t("View all applications →")}</Link>}
         />
-        <ListCard title="Closing soon" footer={<Link href="/account/jobs?tab=saved">Saved jobs →</Link>}>
+        <ListCard title={t("Closing soon")} footer={<Link href="/account/jobs?tab=saved">{t("Saved jobs →")}</Link>}>
           {data.closingSoon.length ? (
             <ListRows>
               {data.closingSoon.map(({ id, job }) => (
@@ -165,18 +167,18 @@ export default async function AccountPage() {
                   title={job.title}
                   href={jobHref(job)}
                   subtitle={job.company}
-                  badge={<DaysLeftBadge date={job.deadline} now={now} />}
+                  badge={<DaysLeftBadge date={job.deadline} now={now} t={t} />}
                 />
               ))}
             </ListRows>
           ) : (
-            <EmptyState title="Nothing closing soon" text="Save jobs to see their closing dates here." />
+            <EmptyState title={t("Nothing closing soon")} text={t("Save jobs to see their closing dates here.")} />
           )}
         </ListCard>
       </div>
 
       <div className={dash.overviewBottom}>
-        <ListCard title="Recent applications" footer={<Link href="/account/jobs?tab=applied">View all applications →</Link>}>
+        <ListCard title={t("Recent applications")} footer={<Link href="/account/jobs?tab=applied">{t("View all applications →")}</Link>}>
           {data.applications.length ? (
             <ListRows>
               {data.applications.map((application) => {
@@ -187,22 +189,22 @@ export default async function AccountPage() {
                     title={application.job.title}
                     href={jobHref(application.job)}
                     subtitle={application.job.company}
-                    meta={[application.job.location, `Applied ${formatDate(application.createdAt)}`]}
-                    badge={<Badge tone={state.tone}>{state.label}</Badge>}
+                    meta={[application.job.location, t("Applied {date}", { date: formatDate(application.createdAt) })]}
+                    badge={<Badge tone={state.tone}>{t(state.label)}</Badge>}
                   />
                 );
               })}
             </ListRows>
           ) : (
             <EmptyState
-              title="No applications on Daraja yet"
-              text="Applications you send through Daraja appear here with their status. Many vacancies take you to the employer's own application page instead."
-              action={<Link className={dash.button} href="/jobs">Browse jobs</Link>}
+              title={t("No applications on Daraja yet")}
+              text={t("Applications you send through Daraja appear here with their status. Many vacancies take you to the employer's own application page instead.")}
+              action={<Link className={dash.button} href="/jobs">{t("Browse jobs")}</Link>}
             />
           )}
         </ListCard>
 
-        <ListCard title="Saved jobs" footer={<Link href="/account/jobs?tab=saved">View saved jobs →</Link>}>
+        <ListCard title={t("Saved jobs")} footer={<Link href="/account/jobs?tab=saved">{t("View saved jobs →")}</Link>}>
           {data.savedJobs.length ? (
             <ListRows>
               {data.savedJobs.map(({ id, job }) => (
@@ -212,31 +214,31 @@ export default async function AccountPage() {
                   href={jobHref(job)}
                   subtitle={job.company}
                   meta={[job.location]}
-                  badge={job.active ? <DaysLeftBadge date={job.deadline} now={now} /> : <Badge tone="gray">Closed</Badge>}
+                  badge={job.active ? <DaysLeftBadge date={job.deadline} now={now} t={t} /> : <Badge tone="gray">{t("Closed")}</Badge>}
                 />
               ))}
             </ListRows>
           ) : (
             <EmptyState
-              title="No saved jobs yet"
-              text="Tap Save on any job to keep it here and see when it closes."
-              action={<Link className={dash.button} href="/jobs">Browse jobs</Link>}
+              title={t("No saved jobs yet")}
+              text={t("Tap Save on any job to keep it here and see when it closes.")}
+              action={<Link className={dash.button} href="/jobs">{t("Browse jobs")}</Link>}
             />
           )}
         </ListCard>
       </div>
 
       <div className={dash.overviewBottom}>
-        <ListCard title="CV Builder" footer={<Link href="/account/career/cv">Open CV Builder →</Link>}>
+        <ListCard title={t("CV Builder")} footer={<Link href="/account/career/cv">{t("Open CV Builder →")}</Link>}>
           <EmptyState
-            title={data.cvCount ? `${data.cvCount} CV${data.cvCount === 1 ? "" : "s"} ready` : "Build your first CV"}
-            text="Create an ATS-ready CV from your profile and tailor a copy for each job."
+            title={data.cvCount ? t(data.cvCount === 1 ? "1 CV ready" : "{n} CVs ready", { n: data.cvCount }) : t("Build your first CV")}
+            text={t("Create an ATS-ready CV from your profile and tailor a copy for each job.")}
           />
         </ListCard>
-        <ListCard title="Job alerts" footer={<Link href="/account/alerts">Manage job alerts →</Link>}>
+        <ListCard title={t("Job alerts")} footer={<Link href="/account/alerts">{t("Manage job alerts →")}</Link>}>
           <EmptyState
-            title={alert?.active ? "Your job alerts are on" : "Job alerts are off"}
-            text="Choose the kinds of jobs Daraja should email you about, and pause them whenever you like."
+            title={alert?.active ? t("Your job alerts are on") : t("Job alerts are off")}
+            text={t("Choose the kinds of jobs Daraja should email you about, and pause them whenever you like.")}
           />
         </ListCard>
       </div>

@@ -10,16 +10,27 @@ Each item ships as its own tested pull request; production changes need owner ap
 
 | Batch | Scope | Status |
 |---|---|---|
-| A | Review & publish dialog, shared dialogs, English mode, phone theme | PR #258, ready for release |
+| A | Review & publish dialog, shared dialogs, English mode, phone theme, deadline time zone, third-party scripts kept off sensitive pages, discovery notes blocked from public pages | PR #258, release first |
 | Expiry (D-045) | 14-day listing for verified jobs without an official deadline | PR #259 |
 | Cleanup | Evidence-backed title/employer corrections (dry run, audited apply) | PR #260, apply needs approval |
 | B | Neon compute savings, durable collection queue, monitoring split | PR #261 |
-| C | Advertising: reuse Monetag, non-intrusive labelled slots on public pages only, central kill switch, staging first | Not started |
-| D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Not started |
-| E | Form quality, security and data integrity (below) | Not started |
-| Figma | Final visual acceptance audit (no redesign) | Not started |
+| C | Provider-independent Advertising Manager (below). Monetag switched off 3 Dec for security | Paused until the release chain is stable |
+| D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Paused |
+| E | Form quality, security and usability (below) | Paused |
+| Audit | Comprehensive Founder Board, QA tester and ordinary-user audit (the earlier audit was preliminary, not product acceptance) | Paused |
+| Figma | Final visual acceptance audit (no redesign) | Paused |
 
-### Batch E - Form quality, security and data integrity
+### Batch C - Provider-independent Advertising Manager (not implemented yet)
+
+- One Advertising Manager, not hardcoded networks. Supports Monetag, Adsterra, AdSense (if approved later), other compatible networks, direct advertisers and internal Daraja promotions.
+- Admins configure approved integrations, publisher IDs, zone IDs, ad codes, placements and activation without changing source code.
+- Study each provider's official integration documentation before building it.
+- No unrestricted JavaScript from admin settings: only validated, known integration types with validated IDs, loaded in isolation.
+- Public-route allowlist (never sign-in, account, CV Builder, application forms, employer applicant tools, admin or other private pages; see `lib/sensitive-pages.js`), a switch per provider and one global kill switch.
+- Reject intrusive or unsafe formats (pop-unders, redirects, push-notification service workers, full-page interstitials on application flows).
+- No ad script may read candidate information, sign-in, private workspaces or sensitive forms.
+
+### Batch E - Form quality, security and usability
 
 Audit every form: sign-up/sign-in, candidate profile, CV Builder, employer registration and profile, post/edit vacancy, admin job editing, categories, sources and settings.
 
@@ -30,6 +41,7 @@ Audit every form: sign-up/sign-in, candidate profile, CV Builder, employer regis
 5. Required and optional fields clearly marked; clear inline messages; no duplicate submissions.
 6. Every rule enforced on the server too (frontend validation is not a security control); authorization, injection, unsafe URLs and data integrity checked.
 7. Shared form components consistent with Figma; keyboard, mobile, EN/SW, light/dark verified.
+8. Correct behaviour after submission: forms close or reset, clear success and error messages, no double submits.
 
 A genuine critical security issue found on the way is fixed first, outside this batch.
 

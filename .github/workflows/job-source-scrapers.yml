@@ -12,6 +12,11 @@ on:
       - "scraper/**"
       - ".github/workflows/job-source-scrapers.yml"
   workflow_dispatch:
+    inputs:
+      simulate_database_outage:
+        description: "Test only: point the run at an unreachable database so vacancies are queued, nothing is written"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,9 +72,13 @@ jobs:
           restore-keys: scraper-queue-
 
       - name: Run enabled source scrapers
+        env:
+          DATABASE_URL: ${{ inputs.simulate_database_outage && 'postgresql://simulated:outage@127.0.0.1:9/daraja' || secrets.DATABASE_URL }}
         run: |
+          echo "Queue before run:"; ls -la .scraper-queue 2>/dev/null || echo "(empty)"
           mkdir -p .scraper-queue && touch .scraper-queue/.keep
           npm run scrape
+          echo "Queue after run:"; ls -la .scraper-queue
 
       - name: Save collection queue
         if: always()

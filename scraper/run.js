@@ -229,6 +229,9 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           const batch = enqueueBatch(source.id, prepared.jobs, { reason });
           queue.queued.push({ source: source.id, jobs: prepared.jobs.length, batch: batch?.name || null });
           warnings.push({ source: source.id, warning: `Database unavailable: ${prepared.jobs.length} vacancy(ies) queued for the next run` });
+          if (batch?.compacted && (batch.compacted.expired || batch.compacted.duplicates)) {
+            warnings.push({ source: "collection-queue", warning: `Removed ${batch.compacted.expired} expired and ${batch.compacted.duplicates} duplicate queued vacancy(ies): ${JSON.stringify(batch.compacted.bySource)}` });
+          }
           if (batch?.dropped?.length) {
             warnings.push({ source: "collection-queue", warning: `Queue full or expired: dropped ${batch.dropped.length} old batch(es): ${batch.dropped.join(", ")}` });
           }
@@ -338,9 +341,12 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           });
           console.warn(`${source.name}: HTTP 406, preserving existing records.`);
         } else {
+          // "fetch failed" hides the real reason (TLS chain, DNS, reset) in
+          // error.cause; report it so a recurring failure has a known cause.
+          const cause = error?.cause ? ` (${[error.cause.code, error.cause.message].filter(Boolean).join(": ")})` : "";
           failures.push({
             source: source.id,
-            error: sanitizeError(error.message),
+            error: sanitizeError(`${error.message}${cause}`),
           });
           console.error(`${source.name} failed:`, error);
         }

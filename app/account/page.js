@@ -127,7 +127,7 @@ export default async function AccountPage() {
     <>
       <PageHeader
         title={t("Dashboard")}
-        description={`${firstName ? `${t("Habari, {name}.", { name: firstName })} ` : ""}${t("Here is your job search at a glance.")}`}
+        description={`${firstName ? `${t("Hello, {name}.", { name: firstName })} ` : ""}${t("Here is your job search at a glance.")}`}
         actions={<Link className={dash.buttonPrimary} href="/jobs">{t("Find jobs")}</Link>}
       />
 

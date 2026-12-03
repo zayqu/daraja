@@ -231,3 +231,24 @@ test("CV PDF export is protected, direct and text based", async () => {
   assert.match(raw, /Finance Officer/);
   assert.match(raw, /Example Tanzania Ltd/);
 });
+
+test("empty experience cards never print as a placeholder 'Role'", async () => {
+  const { filledExperience } = await import("../lib/cv-builder.js");
+  const { buildCandidateCvPdf } = await import("../lib/cv-pdf.js");
+  const blank = { role: "", employer: "", location: "", startDate: "", endDate: "", current: false, bullets: [] };
+  assert.deepEqual(filledExperience([blank, { ...blank, employer: "CRDB" }]).length, 1);
+  const pdf = buildCandidateCvPdf({
+    name: "Blank experience",
+    mode: "GENERAL",
+    language: "en",
+    theme: {},
+    content: { personal: { fullName: "Asha Mushi" }, experience: [blank, blank], education: [], skills: [] },
+  });
+  const text = Buffer.from(pdf).toString("latin1");
+  assert.doesNotMatch(text, /\(Role\)/);
+  assert.doesNotMatch(text, /\(Experience\)/);
+  for (const file of ["components/CvPreview.js", "app/account/profile/page.js"]) {
+    assert.match(read(file), /filledExperience\(/, file);
+    assert.doesNotMatch(read(file), /\|\| "Role"/, file);
+  }
+});

@@ -25,8 +25,8 @@ test("job detail uses Daraja's professional metadata format without recruiter pr
   assert.match(detail, /label: t\("Location"\)/);
   assert.match(detail, /label: t\("Category"\)/);
   assert.match(detail, /label: t\("Job type"\)/);
-  assert.match(detail, /<dt>\{t\("Deadline"\)\}<\/dt>/);
-  assert.match(detail, /<dt>\{fact\.label\}<\/dt>/);
+  assert.match(detail, /<span className=\{styles.factLabel\}>\{t\("Deadline"\)\}<\/span>/);
+  assert.match(detail, /<span className=\{styles.factLabel\}>\{fact\.label\}<\/span>/);
   assert.doesNotMatch(detail, /<dt>Source<\/dt>/);
   assert.doesNotMatch(detail, /formatSource\(/);
 });

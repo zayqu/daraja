@@ -72,3 +72,24 @@ test("the new state and prompt text has Kiswahili", async () => {
     assert.notEqual(translate("sw", text), text, text);
   }
 });
+
+test("candidate dashboard pages have Kiswahili for every translated string", async () => {
+  const { translate } = await import(path.join(__dirname, "..", "lib", "i18n.js"));
+  const same = new Set(["Habari, {name}."]);
+  for (const file of [
+    "app/account/page.js",
+    "app/account/jobs/page.js",
+    "app/account/profile/page.js",
+    "app/account/settings/page.js",
+    "components/WithdrawApplicationButton.js",
+    "components/PasswordResetButton.js",
+    "components/dashboard/DashboardUi.js",
+  ]) {
+    const source = await read(file);
+    assert.match(source, /getServerT\(\)|useT\(\)|translate\(locale|t = \(text/, file);
+    for (const match of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)*)"/g)) {
+      const key = JSON.parse(`"${match[1]}"`);
+      if (!same.has(key)) assert.notEqual(translate("sw", key), key, `${file}: ${key}`);
+    }
+  }
+});

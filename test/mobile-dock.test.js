@@ -112,7 +112,7 @@ test("only More opens a menu, and Sign out sits at the bottom", async () => {
   assert.match(dock, /<DarajaLinks onNavigate=\{close\} \/>\s*<SignOutButton \/>/);
   assert.match(await read("app/account/settings/page.js"), /<MenuRows items=\{rows\} \/>\s*<SignOutButton \/>/);
   for (const page of ["app/account/profile/page.js", "app/employer/profile/page.js"]) {
-    assert.match(await read(page), /<ProfileMenu[\s\S]*href: "\/account\/settings", label: "Account settings"/, page);
+    assert.match(await read(page), /<ProfileMenu[\s\S]*href: "\/account\/settings", label: (t\()?"Account settings"/, page);
   }
   // Clear labels, and visitors learn that job alerts need an account.
   assert.match(list, /\{t\("About Daraja"\)\}/);

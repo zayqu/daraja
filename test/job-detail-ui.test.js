@@ -46,7 +46,7 @@ test("job detail uses the Figma Daraja layout without changing application owner
   assert.match(component, /Copy email details/);
   assert.match(component, /navigator\.clipboard\.writeText/);
   assert.doesNotMatch(component, /href=\{job\.sourceUrl\}/);
-  assert.match(component, /<dt>\{t\("Deadline"\)\}<\/dt>/);
+  assert.match(component, /<span className=\{styles.factLabel\}>\{t\("Deadline"\)\}<\/span>/);
   assert.match(component, /job\.salary \? \{ key: "salary", label: t\("Salary"\)/);
 
   // Save reuses the single SaveJobButton owner (saved-jobs API, sign-in redirect).

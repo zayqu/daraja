@@ -10,10 +10,11 @@ At 0.25 CU, 3.5 CU-hours is about 14 hours a day with the database awake. Neon s
 |---|---|---|
 | Public job list and job pages re-read the database after 30 seconds of cache | Every visitor or crawler after 30 s could wake it | Cache is 5 minutes (`PUBLIC_JOBS_CACHE_SECONDS = 300`). Admin publish/edit still refreshes at once. |
 | Job view counter: 2 queries per human page view | Each view woke it | Views are counted in memory and written in one batch at most every 15 minutes |
-| Production watchdog opens the home page at :07 and :37 every hour | Up to 48 wake-ups a day (~1 CU-hour/day) | Not changed (monitoring setting). Recommendation: hourly, saves about half of that. Needs owner approval. |
+| Root layout reloaded site settings every 30 seconds on every page | Almost every page view queried the database | Every 10 minutes; admin changes still apply at once |
+| Production watchdog opens the home page at :07 and :37 every hour | Up to 48 wake-ups a day (~1 CU-hour/day) | App checks stay every 30 min on `/api/health/release` (reads a file); database-backed pages checked hourly |
 | Scrapers, 7 runs a day | ~7 wake-ups of 10-15 min | Unchanged |
 
-Expected effect: fewer wake-ups from visitors and crawlers. Re-measure in Neon "Usage" after 7 days; the target is under 2.5 CU-hours a day (about 75 a month) to keep a safety margin.
+Expected effect (to be measured after deployment, not assumed): fewer wake-ups from visitors and crawlers. Re-measure in Neon "Usage" after 7 days; the target is under 2.5 CU-hours a day (about 75 a month) to keep a safety margin.
 
 Backup note: the free plan keeps 6 hours of history (point-in-time restore). For a release with a migration, take a Neon branch (snapshot) right before merging; it is free within the branch limit.
 

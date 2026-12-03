@@ -111,3 +111,21 @@ test("Retrying the same batch is safe: replay goes through saveJobs, which updat
   assert.equal(queue.queueStatus(dir).batches, 0);
   assert.equal(saved.size, 1, "no duplicate records from the retry");
 });
+
+test("Source failures report the underlying network cause", () => {
+  const run = fs.readFileSync(path.join(__dirname, "..", "scraper/run.js"), "utf8");
+  assert.match(run, /error\.cause\.code, error\.cause\.message/);
+});
+
+test("Capacity: expired and duplicate vacancies are removed before any valid batch is dropped", () => {
+  const dir = tmp();
+  const now = Date.UTC(2026, 11, 3, 9);
+  const expired = { ...job(9), deadline: new Date(now - DAY) };
+  queue.enqueueBatch("ajira", [job(1), expired], { dir, now: now - 2 * DAY });
+  const result = queue.enqueueBatch("ajira", [job(1), job(2)], { dir, now });
+  assert.equal(result.compacted.expired, 1);
+  assert.equal(result.compacted.duplicates, 1);
+  assert.deepEqual(result.compacted.bySource, { ajira: 2 });
+  assert.equal(queue.queueStatus(dir).batches, 1, "the older batch held only removed records");
+  assert.deepEqual(result.dropped, []);
+});

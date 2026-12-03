@@ -39,7 +39,7 @@ test("scraper workflow remains hourly, bounded and least privilege", () => {
   assert.match(scraperWorkflow, /cron:\s*"17 3-21\/3 \* \* \*"/);
   assert.match(scraperWorkflow, /timeout-minutes:\s*15/);
   assert.match(scraperWorkflow, /permissions:\s*\n\s+contents:\s*read/);
-  assert.match(scraperWorkflow, /run:\s*npm run scrape/);
+  assert.match(scraperWorkflow, /run: \|\n\s+mkdir -p \.scraper-queue[^\n]*\n\s+npm run scrape/);
   assert.match(scraperWorkflow, /SCRAPER_HEALTH_REPORT:\s*scraper-health\.json/);
   assert.match(scraperWorkflow, /if:\s*always\(\)/);
   assert.match(scraperWorkflow, /uses:\s*actions\/upload-artifact@v4/);

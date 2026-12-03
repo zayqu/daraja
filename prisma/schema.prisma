@@ -27,6 +27,7 @@ model User {
   jobAlerts     JobAlertSubscriber[]
   savedJobs     SavedJob[]
   moderatedJobs Job[]                @relation("JobModerator")
+  listingExtensions JobListingExtension[] @relation("JobListingExtensionActor")
   auditEvents   AuditEvent[]         @relation("AuditActor")
 }
 
@@ -206,6 +207,11 @@ model Job {
   experienceMaxYears Int?
   openings         Int?
   deadline         DateTime?
+  // Owner decision 3 Dec 2026: no official deadline -> internal listing expiry
+  // (see lib/listing-expiry.js). Never shown as a deadline.
+  deadlineWording  String?
+  listingStartedAt DateTime?
+  listingExpiresAt DateTime?
   sourceUrl        String?
   applicationUrl   String?
   companyLogo      String?
@@ -230,10 +236,30 @@ model Job {
   applications Application[]
   savedBy      SavedJob[]
   viewDays     JobViewDay[]
+  listingExtensions JobListingExtension[]
 
   @@unique([source, sourceId])
   @@index([source, active, deadline])
   @@index([employerId, moderationStatus, updatedAt])
+  @@index([active, listingExpiresAt])
+}
+
+// Every extension of a listing without an official deadline: who extended it,
+// from when to when, and the fresh evidence that the vacancy is still open.
+model JobListingExtension {
+  id                String   @id @default(cuid())
+  jobId             String
+  actorUserId       String?
+  previousExpiresAt DateTime
+  newExpiresAt      DateTime
+  evidenceUrl       String
+  evidenceNote      String?
+  createdAt         DateTime @default(now())
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  actor User? @relation("JobListingExtensionActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([jobId, createdAt])
 }
 
 enum JobModerationStatus {

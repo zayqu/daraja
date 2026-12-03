@@ -187,3 +187,13 @@ test("Scraped closing days end at 23:59:59 in Tanzania, not UTC", () => {
   const page = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "app/jobs/[id]/JobDetailPageClient.js"), "utf8");
   assert.match(page, /const day = \(time\) => Math\.floor\(\(time \+ EAT\) \/ 86400000\);/);
 });
+
+test("A stated closing time is kept; without a zone it is Tanzania time", () => {
+  const { parseDeadline } = require("../scraper/lib/jobs");
+  assert.equal(parseDeadline("2026-12-04T17:00:00+03:00").toISOString(), "2026-12-04T14:00:00.000Z");
+  assert.equal(parseDeadline("2026-12-04T17:00:00Z").toISOString(), "2026-12-04T17:00:00.000Z");
+  assert.equal(parseDeadline("2026-12-04T17:00:00").toISOString(), "2026-12-04T14:00:00.000Z");
+  assert.equal(parseDeadline("December 4, 2026 5:00 PM").toISOString(), "2026-12-04T14:00:00.000Z");
+  assert.equal(parseDeadline("4 December 2026 16:00 EAT").toISOString(), "2026-12-04T13:00:00.000Z");
+  assert.equal(parseDeadline("not a date"), null);
+});

@@ -77,7 +77,50 @@ function safeSourceId(source) {
   return String(source || "unknown").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 60);
 }
 
-// Drop what is too old, then the oldest batches until within bounds.
+function writeAtomic(file, body) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.tmp`);
+  fs.writeFileSync(tmp, body);
+  fs.renameSync(tmp, file);
+}
+
+// Before any whole batch is dropped, remove what is no longer worth keeping:
+// vacancies past their deadline and older copies of the same vacancy
+// (same source + sourceId, newest wins). Returns counts per source.
+function compact(dir, now = Date.now()) {
+  const removed = { expired: 0, duplicates: 0, bySource: {} };
+  const seen = new Set();
+  const note = (source, kind) => {
+    removed[kind] += 1;
+    removed.bySource[source] = (removed.bySource[source] || 0) + 1;
+  };
+  for (const batch of listBatches(dir).reverse()) {
+    let payload;
+    try {
+      payload = JSON.parse(fs.readFileSync(batch.file, "utf8"));
+    } catch {
+      continue; // drainQueue removes unreadable batches
+    }
+    const kept = [];
+    for (const job of payload.jobs || []) {
+      const key = `${payload.source}:${job.sourceId || job.sourceUrl || job.title}`;
+      if (job.deadline && new Date(job.deadline).getTime() < now) {
+        note(payload.source, "expired");
+      } else if (seen.has(key)) {
+        note(payload.source, "duplicates");
+      } else {
+        seen.add(key);
+        kept.push(job);
+      }
+    }
+    if (kept.length === (payload.jobs || []).length) continue;
+    if (!kept.length) fs.rmSync(batch.file, { force: true });
+    else writeAtomic(batch.file, JSON.stringify({ ...payload, jobs: kept }));
+  }
+  return removed;
+}
+
+// Compact first, then drop what is too old, then the oldest batches until
+// within bounds. Every drop is returned so the run reports it.
 function prune(dir, now = Date.now()) {
   const dropped = [];
   // A run killed mid-write leaves only a hidden .tmp file: never replayed, cleaned here.
@@ -94,6 +137,10 @@ function prune(dir, now = Date.now()) {
     }
   }
   batches = listBatches(dir);
+  if (batches.length > MAX_BATCHES || batches.reduce((sum, batch) => sum + batch.size, 0) > MAX_BYTES) {
+    compact(dir, now);
+    batches = listBatches(dir);
+  }
   let total = batches.reduce((sum, batch) => sum + batch.size, 0);
   while (batches.length && (batches.length > MAX_BATCHES || total > MAX_BYTES)) {
     const oldest = batches.shift();
@@ -120,8 +167,9 @@ function enqueueBatch(source, jobs, { dir = DEFAULT_DIR, now = Date.now(), reaso
   const tmp = path.join(dir, `.${name}.tmp`);
   fs.writeFileSync(tmp, body);
   fs.renameSync(tmp, path.join(dir, name)); // atomic: a half-written batch is never replayed
+  const compacted = compact(dir, now);
   const dropped = prune(dir, now);
-  return { name, jobs: jobs.length, dropped };
+  return { name, jobs: jobs.length, dropped, compacted };
 }
 
 // Replays queued batches oldest first. A batch is removed only after it was
@@ -164,6 +212,7 @@ module.exports = {
   enqueueBatch,
   isDatabaseUnavailable,
   probeDatabase,
+  compact,
   prune,
   queueStatus,
 };

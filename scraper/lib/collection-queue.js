@@ -80,6 +80,12 @@ function safeSourceId(source) {
 // Drop what is too old, then the oldest batches until within bounds.
 function prune(dir, now = Date.now()) {
   const dropped = [];
+  // A run killed mid-write leaves only a hidden .tmp file: never replayed, cleaned here.
+  if (fs.existsSync(dir)) {
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith(".tmp")) fs.rmSync(path.join(dir, name), { force: true });
+    }
+  }
   let batches = listBatches(dir);
   for (const batch of batches) {
     if (now - batch.at > MAX_AGE_DAYS * DAY_MS) {

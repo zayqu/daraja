@@ -30,6 +30,15 @@ const {
 const { loadCategories } = require("./lib/categories");
 const { configurePolicy } = require("./lib/job-policy");
 const { prepareVerifiedVacancies } = require("./lib/verified-publication");
+const {
+  drainQueue,
+  enqueueBatch,
+  isDatabaseUnavailable,
+  probeDatabase,
+  queueStatus,
+} = require("./lib/collection-queue");
+
+const QUEUE_ALERT_HOURS = 24;
 
 // Admin review rules from /admin/settings (SiteSetting rows).
 async function loadReviewRules(prisma) {
@@ -112,7 +121,13 @@ function assertRunHealth(summaries, failures) {
 
 async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}) {
   const startedAt = new Date();
-  const prisma = dryRun ? null : createPrismaClient();
+  const client = dryRun ? null : createPrismaClient();
+  // Batch B: find out first whether the database answers. If not, collect
+  // anyway and keep the results in the collection queue for the next run.
+  const probe = dryRun ? { ok: false } : await probeDatabase(client);
+  let offline = !dryRun && !probe.ok;
+  if (offline) console.warn(`Database unavailable (${probe.reason}); vacancies will be queued, not saved.`);
+  const prisma = offline ? null : client;
   const settings = await loadSourceSettings(prisma);
   const catalogue = applySourceSettings(getSourceCatalog(), settings);
   await loadCategories(prisma);
@@ -124,7 +139,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
       (!requestedSources.size || requestedSources.has(source.id))
   );
   if (!enabledSources.length) {
-    await prisma?.$disconnect?.();
+    await client?.$disconnect?.();
     throw new Error("No enabled scraper source matched the request.");
   }
 
@@ -144,9 +159,20 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
     ),
   };
   let alerts = null;
+  const queue = { queued: [], replay: null };
 
   try {
-    if (!dryRun) {
+    if (!dryRun && !offline) {
+      // Saved first, so queued (older) snapshots never overwrite this run's data.
+      queue.replay = await drainQueue(prisma, saveJobs);
+      if (queue.replay.replayed.length) {
+        console.log(`Collection queue: replayed ${queue.replay.replayed.length} batch(es)`);
+      }
+      if (queue.replay.failed) {
+        warnings.push({ source: "collection-queue", warning: `Replay stopped: ${queue.replay.failed.error}` });
+      }
+    }
+    if (!dryRun && !offline) {
       try {
         const audience = await syncPublicAudience(prisma);
         if (audience.status === "updated") console.log(`WhatsApp Channel public audience: ${audience.label} (rounded)`);
@@ -183,7 +209,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           await deepenApplicationUrls(jobs, { render: renderer.render });
           await enrichJobsWithOfficialEmployerMedia(jobs, {
             source: source.id,
-            prisma,
+            prisma: offline ? null : prisma,
             searchBudget: mediaSearchBudget,
             blockedHosts: source.publishPolicy?.hideSourceBranding
               ? source.discovery?.allowedHosts || []
@@ -198,7 +224,26 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
             warning: `${prepared.held.length} vacancy(ies) held for missing original-source verification or required facts`,
           });
         }
-        const summary = dryRun
+        let queuedSummary = null;
+        const queueBatch = (reason) => {
+          const batch = enqueueBatch(source.id, prepared.jobs, { reason });
+          queue.queued.push({ source: source.id, jobs: prepared.jobs.length, batch: batch?.name || null });
+          warnings.push({ source: source.id, warning: `Database unavailable: ${prepared.jobs.length} vacancy(ies) queued for the next run` });
+          return { source: source.id, found: prepared.jobs.length, queued: prepared.jobs.length, created: 0, updated: 0 };
+        };
+        if (!dryRun && offline && prepared.jobs.length) queuedSummary = queueBatch("database unavailable at start");
+        const saveOrQueue = async () => {
+          try {
+            return await saveJobs(prisma, prepared.jobs, source.id, {
+              archiveEmptySnapshot: sourceHealth.archiveEmptySnapshot === true,
+            });
+          } catch (error) {
+            if (!isDatabaseUnavailable(error)) throw error;
+            offline = true;
+            return queueBatch(sanitizeError(error.message));
+          }
+        };
+        const summary = queuedSummary || (dryRun
           ? {
               source: source.id,
               found: prepared.jobs.length,
@@ -232,10 +277,9 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
                 archived: 0,
                 preserved: true,
               }
-            : await saveJobs(prisma, prepared.jobs, source.id, {
-                archiveEmptySnapshot:
-                  sourceHealth.archiveEmptySnapshot === true,
-              });
+            : offline
+              ? { source: source.id, found: 0, created: 0, updated: 0, queued: 0 }
+              : await saveOrQueue());
         summaries.push({
           ...summary,
           ...sourceHealth,
@@ -299,7 +343,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
         }
       }
     }
-    if (!dryRun && summaries.length) {
+    if (!dryRun && !offline && summaries.length) {
       try {
         alerts = await sendJobAlertDigests(prisma);
       } catch (error) {
@@ -311,6 +355,12 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
       }
     }
   } finally {
+    const status = queueStatus();
+    const oldestAt = status.oldest ? Number(status.oldest.split("-")[1]) : null;
+    if (oldestAt && Date.now() - oldestAt > QUEUE_ALERT_HOURS * 3600 * 1000) {
+      // Queued for over a day: fail the run so GitHub emails the owner.
+      failures.push({ source: "collection-queue", error: `Vacancies have waited over ${QUEUE_ALERT_HOURS}h for the database (${status.batches} batch(es))` });
+    }
     const report = createHealthReport({
       startedAt,
       dryRun,
@@ -320,12 +370,13 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
       warnings,
       alerts,
     });
+    report.collectionQueue = { offline, queued: queue.queued, replayed: queue.replay?.replayed?.length || 0, ...status };
     try {
       writeHealthReport(report);
       console.log(`SCRAPER_HEALTH ${JSON.stringify(report)}`);
     } finally {
       await renderer.close().catch(() => {});
-      await prisma?.$disconnect();
+      await client?.$disconnect();
     }
   }
 

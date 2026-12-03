@@ -15,7 +15,7 @@
 .brand p {
   max-width: 420px;
   margin-top: 1rem;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, 0.7);
   font-size: 0.78rem;
   line-height: 1.7;
 }
@@ -105,7 +105,7 @@
 }
 
 .insightLabel {
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.66);
   font-size: .64rem;
   font-weight: 800;
   letter-spacing: .08em;
@@ -121,7 +121,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  color: rgba(255, 255, 255, 0.26);
+  color: rgba(255, 255, 255, 0.66);
   font-size: 0.68rem;
 }
 
@@ -141,7 +141,7 @@
 }
 
 .trafficMeta > span {
-  color: rgba(255, 255, 255, 0.34);
+  color: rgba(255, 255, 255, 0.66);
   font-size: .64rem;
 }
 

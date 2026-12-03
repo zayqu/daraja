@@ -151,9 +151,13 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
     return days <= 7 && days > 0;
   }
 
+  // Calendar days in Tanzania, like the job cards: a job closing tomorrow
+  // says "1 day left" whatever the hour.
   function daysLeft(value) {
     if (!value) return null;
-    return Math.ceil((new Date(value) - new Date()) / 86400000);
+    const EAT = 3 * 60 * 60 * 1000;
+    const day = (time) => Math.floor((time + EAT) / 86400000);
+    return day(new Date(value).getTime()) - day(Date.now());
   }
 
   function getDeadlineClass(value) {

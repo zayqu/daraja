@@ -457,6 +457,9 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
           <article className={`${styles.card} ${styles.contentCard}`} aria-labelledby="description-title">
             <h2 id="description-title" className="sr-only">{t("Position description")}</h2>
             <div className={styles.description}>
+              {!job.description ? (
+                <p>{t("The full job description is in the employer's advert. Use Apply now to open it.")}</p>
+              ) : null}
               {structureJobDescription(job.description, { company: job.company }).map((section) => (
                 <section key={section.id} className={styles.descriptionSection}>
                   <h3>{section.title}</h3>

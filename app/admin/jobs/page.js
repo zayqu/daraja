@@ -5,6 +5,11 @@ import styles from "@/components/dashboard/dashboard.module.css";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { getCategoryNames } from "@/lib/public-jobs";
 import prisma from "@/lib/prisma";
+import sourceSettingsModule from "@/scraper/lib/source-settings";
+
+const { getSourceCatalog } = sourceSettingsModule;
+const SOURCE_NAMES = Object.fromEntries(getSourceCatalog().map((item) => [item.id, item.name]));
+const sourceName = (id) => (id === "daraja" ? "Posted on Daraja" : SOURCE_NAMES[id] || id);
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +34,21 @@ function jobActions(job) {
   const moderate = `/api/admin/jobs/${job.id}/moderate`;
   const actions = [];
   if (job.moderationStatus !== "PUBLISHED" || !job.active) {
-    actions.push({ label: "Review & publish", url: moderate, body: { status: "PUBLISHED" }, verifySource: true, tone: "primary" });
+    actions.push({
+      label: "Review & publish",
+      url: moderate,
+      body: { status: "PUBLISHED" },
+      verifySource: true,
+      review: {
+        title: job.title,
+        company: job.company,
+        deadline: job.deadline ? formatDate(job.deadline) : "",
+        source: sourceName(job.source),
+        sourceUrl: job.sourceUrl || "",
+        applicationUrl: (job.applicationUrl || "").replace(/^mailto:/, ""),
+      },
+      tone: "primary",
+    });
   }
   if (job.moderationStatus === "PENDING_REVIEW") {
     actions.push({ label: "Reject", url: moderate, body: { status: "REJECTED" }, askReason: "Why is this job rejected?" });
@@ -89,6 +108,8 @@ export default async function AdminJobsPage({ searchParams }) {
         location: true,
         category: true,
         source: true,
+        sourceUrl: true,
+        applicationUrl: true,
         deadline: true,
         active: true,
         moderationStatus: true,
@@ -128,7 +149,7 @@ export default async function AdminJobsPage({ searchParams }) {
               <option value="">All sources</option>
               {sources.map((entry) => (
                 <option key={entry.source} value={entry.source}>
-                  {entry.source} ({entry._count._all})
+                  {sourceName(entry.source)} ({entry._count._all})
                 </option>
               ))}
             </select>
@@ -174,7 +195,7 @@ export default async function AdminJobsPage({ searchParams }) {
                         </span>
                       </td>
                       <td data-label="Category">{job.category}</td>
-                      <td data-label="Source">{job.source}</td>
+                      <td data-label="Source">{sourceName(job.source)}</td>
                       <td data-label="Deadline">{formatDate(job.deadline)}</td>
                       <td data-label="Status"><JobStatusBadge status={job.moderationStatus} active={job.active} /></td>
                       <td>

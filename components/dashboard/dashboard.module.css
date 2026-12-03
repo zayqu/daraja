@@ -1622,6 +1622,13 @@ a.highlightItem:hover strong {
   gap: var(--space-4);
 }
 
+/* The grid gap spaces the profile panels (Figma: 16px), not the panels' own
+   bottom margin. */
+.profileGrid > *,
+.profileSide > * {
+  margin-bottom: 0;
+}
+
 .cvList {
   display: grid;
   gap: 0.5rem;

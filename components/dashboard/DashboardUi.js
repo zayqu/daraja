@@ -264,10 +264,11 @@ export function closingLabel(date, now = new Date()) {
   return `Closes ${formatDate(date)}`;
 }
 
-export function DaysLeftBadge({ date, now = new Date() }) {
+// `t` is the page's translator (getServerT/useT); English when not given.
+export function DaysLeftBadge({ date, now = new Date(), t = (text, values) => text.replace("{n}", values?.n ?? "") }) {
   if (!date) return null;
   const days = daysUntil(date, now);
-  if (days < 0) return <Badge tone="gray">Closed</Badge>;
-  const label = days === 0 ? "Closes today" : `${days} day${days === 1 ? "" : "s"} to apply`;
+  if (days < 0) return <Badge tone="gray">{t("Closed")}</Badge>;
+  const label = days === 0 ? t("Closes today") : t(days === 1 ? "1 day to apply" : "{n} days to apply", { n: days });
   return <Badge tone={days <= 3 ? "red" : days <= 7 ? "amber" : "green"}>{label}</Badge>;
 }

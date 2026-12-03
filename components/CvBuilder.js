@@ -6,6 +6,7 @@ import CvPreview from "@/components/CvPreview";
 import { PageHeader } from "@/components/dashboard/DashboardUi";
 import NavIcon from "@/components/ui/NavIcon";
 import { useT } from "@/components/LanguageProvider";
+import useDialog from "@/components/ui/useDialog";
 import dash from "@/components/dashboard/dashboard.module.css";
 import styles from "./CvBuilder.module.css";
 
@@ -266,6 +267,7 @@ function SkillsInput({ skills, onChange, t }) {
 
 export default function CvBuilder() {
   const t = useT();
+  const [dialog, ask] = useDialog();
   const searchParams = useSearchParams();
   const requestedJob = searchParams.get("job") || "";
   const [cvs, setCvs] = useState([]);
@@ -443,7 +445,14 @@ export default function CvBuilder() {
   }
 
   async function deleteCv() {
-    if (!cv || !window.confirm(`Delete "${cv.name}"? This cannot be undone.`)) return;
+    if (!cv) return;
+    const { confirmed } = await ask({
+      title: t("Delete \"{name}\"?", { name: cv.name }),
+      message: t("This cannot be undone. Applications you already sent keep their copy."),
+      confirmLabel: t("Delete"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       const response = await fetch(`/api/candidate/cv/${encodeURIComponent(cv.id)}`, {
@@ -617,6 +626,7 @@ export default function CvBuilder() {
         </span>
       </div>
 
+      {dialog}
       <div className={styles.columns}>
         <section className={styles.editor} aria-label={t("CV editor")}>
           <nav className={styles.steps} aria-label={t("CV sections")}>

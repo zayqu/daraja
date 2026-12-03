@@ -1,8 +1,16 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 2 December 2026
+Last updated: 3 December 2026
 
+## Post-launch Batch A: job review, dialogs, language, phone theme (3 December 2026)
 
+- Why approvals stopped (read-only production queries): JOB_PUBLISHED audit entries were 23 on 13 November, none from 14 November to 2 December, 9 on 3 December. Nobody reviewed during the redesign/release period, and the typed "VERIFIED" prompt made each approval slow. The fursa-tanzania reader sends every lead to review by design (aggregator listings are discovery leads, not evidence). Pending on 3 December: 158 with an open deadline, 85 without a deadline (fursa-tanzania 147 + 76). Nothing was published or changed in production by this work.
+- Review & publish: one dialog shows job, employer, closing date, readable source name, apply route and "Open the original advert", with four checks (official source opened, employer matches, deadline matches the advert, apply route is the employer's). Publish stays disabled until all four are ticked; the server rule (`sourceReviewed`, D-029) is unchanged and bulk publish stays blocked. The job detail page now uses the same review (it previously never sent `sourceReviewed`, so Publish always failed with 409). Busy guard stops double submits.
+- Shared dialogs: `components/ui/useDialog.js` (native `<dialog>`, Esc cancels, bottom sheet on phones) replaces every `window.confirm/prompt/alert` in admin rows and bulk actions, user roles, sources, categories, job alerts, withdraw vacancy/application and CV delete. A test fails if a native dialog comes back. Bulk actions show a live "N selected" count.
+- Extraction: verified-agency employer names no longer carry trailing months, "X at X" repeats, dangling dashes, or "job in <Category>" in titles (production examples: SimplePay, WFP, Trident, Ako). Existing records are not rewritten; a data correction needs owner approval. Still open: ajiraweb titles starting "Deadline ...".
+- Language: English mode showed Kiswahili in the home headline, auth tagline, dashboard greetings and phone menu because those dictionary keys were Kiswahili. Keys are English now; employer and admin greetings translate. Browser scan of 13 guest and candidate pages at 390 and 1440px in English: none of 450 Kiswahili dictionary phrases appear.
+- Phone theme: the phone menu has Appearance (Device/Light/Dark, the existing `ThemeControls`, saved in `daraja-theme`, applied before paint) and the dashboard header shows the theme button on phones.
+- Checks (local PostgreSQL, local-only data): `npm test` 508/508, ESLint clean, `next build --webpack` passes. Playwright: review dialog content, Publish disabled until four checks then publishes, readable sources, English headline, phone Device/Light/Dark persists after reload, no page errors.
 
 ## Release preparation: signed-in journeys, Figma check, accessibility, security (2 December 2026)
 

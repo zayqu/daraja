@@ -2,6 +2,14 @@
 
 Last updated: 3 December 2026
 
+## Job title/employer cleanup: dry run (3 December 2026)
+
+- Owner approved preparing evidence-backed corrections; applying to production still needs approval.
+- `scraper/lib/job-cleanup.js` + `scripts/job-data-cleanup.js`: removal-only rules (the corrected value must be the old value with words removed, no dangling words), manual list for anything that needs the original page. Applies one audited transaction per record (`JOB_DATA_CORRECTED`, old and new values), skips records changed since the dry run, refuses unless `--expect` matches, idempotent. Never touches slugs, deadlines, descriptions, application links or source fields.
+- ajiraweb employer extractor fixed (`companyFromArticleTitle`): "x11Vacancies August 2026", "Volunteer Opportunities 2026: ...", "20 Pilot" no longer end up in the employer name.
+- Dry run on production (read-only, 408 records from ajiraweb and the verified agencies, same rules run in the browser against the query results): 45 automatic corrections (1 live), 8 for a person (1 live: the pending "Chief Executive Officer" with description text as employer). Report: `docs/JOB-DATA-CLEANUP-DRY-RUN.md`.
+- Checks: `npm test` (new `test/job-cleanup.test.js`: production examples, manual cases, dangling words, idempotence, audited apply that skips changed records).
+
 ## Vacancy expiry without an official deadline (D-045) (3 December 2026)
 
 - Owner approved option B with safeguards. Stacked on PR #258 and kept as its own pull request.

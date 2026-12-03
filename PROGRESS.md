@@ -4,6 +4,8 @@ Last updated: 3 December 2026
 
 ## Job title/employer cleanup: dry run (3 December 2026)
 
+- Added: deadline time zone correction (174 current records with the 23:59:59 UTC sentinel, 20 live, listed live first in `docs/JOB-DATA-CLEANUP-DRY-RUN.md`). Same audited, idempotent apply; stated times and admin-edited records untouched. Applying needs owner approval.
+
 - Owner approved preparing evidence-backed corrections; applying to production still needs approval.
 - `scraper/lib/job-cleanup.js` + `scripts/job-data-cleanup.js`: removal-only rules (the corrected value must be the old value with words removed, no dangling words), manual list for anything that needs the original page. Applies one audited transaction per record (`JOB_DATA_CORRECTED`, old and new values), skips records changed since the dry run, refuses unless `--expect` matches, idempotent. Never touches slugs, deadlines, descriptions, application links or source fields.
 - ajiraweb employer extractor fixed (`companyFromArticleTitle`): "x11Vacancies August 2026", "Volunteer Opportunities 2026: ...", "20 Pilot" no longer end up in the employer name.

@@ -1502,3 +1502,10 @@ Every batch must record:
 - This responds to GitHub-reviewed advisories `GHSA-2464-fhr4-w9xw`, `GHSA-p3m5-59mp-jv5r` and `GHSA-673q-mjm6-r5xr`, all of which list 16.4.1 as the patched Next.js 16 release.
 - The focused PR changes no schema, production data, provider configuration, DNS, payment behavior or feature flag.
 - Validation on PR #203: production dependency audit, full tests, ESLint, Prisma validation, production build, self-contained cPanel runtime smoke and packaging passed before the final documentation commit; the final head is revalidated before merge.
+
+### 4 December 2026: release #262 and migration lock fix
+
+- #262 (vacancy expiry, replaces #259) released: migration `20261203120000_job_listing_expiry` applied, deployed `4e5ef82`. Before: Neon backup branch `pre-release-262-2026-12-04` (expires 11 Dec). After: cron unchanged (both MZH lines), sw.js inert, public pages 200, no-deadline jobs without a review date show as closed, scraper re-run green.
+- The first release attempt failed safely (nothing applied): Prisma's migration lock 72707369 was still held by an idle pooled connection left by the #258 release. With owner approval that one connection was ended and the release re-run. #262 leaked the lock again, so the cause is structural: `prisma migrate deploy` ran through Neon's PgBouncer pooler.
+- Fix (in #263): both migration steps now use Neon's direct endpoint (`-pooler` removed from the host; same database and credentials).
+- #260 replayed on master as #263 (#260 closed). Cleanup data is not applied: it needs a fresh dry run and owner approval of the exact count.

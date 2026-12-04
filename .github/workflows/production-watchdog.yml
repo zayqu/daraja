@@ -3,11 +3,15 @@ name: Production watchdog
 # Independent check that production keeps running what GitHub published.
 # GitHub emails the repository owner when a scheduled run fails, so a stopped
 # cPanel deployer, a removed cron job, a missing ads.txt or a site outage is
-# noticed within about 30 minutes instead of days.
+# noticed within about 30 minutes instead of days (database within an hour).
 
 on:
+  # App availability every 30 minutes with pages that do not query the
+  # database; the database-backed home page once an hour (Batch B: each
+  # database query can wake the free Neon compute for 5 minutes).
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "7 * * * *"
+    - cron: "37 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,17 +47,25 @@ jobs:
             exit 1
           fi
 
-      - name: Sites respond
+      - name: Sites respond (no database query)
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$AJIRA_ORIGIN/api/health/release"
+          curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$MAIN_ORIGIN/"
+
+      # Rendered pages read site settings and jobs from the database.
+      - name: Database-backed pages respond (hourly)
+        if: github.event.schedule != '37 * * * *'
         run: |
           set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$AJIRA_ORIGIN/"
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$AJIRA_ORIGIN/career-guides"
-          curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$MAIN_ORIGIN/"
 
       - name: AdSense authorisation stays in place
+        if: github.event.schedule != '37 * * * *'
         run: |
           set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$MAIN_ORIGIN/ads.txt" | grep -Fq "google.com, $ADSENSE_PUBLISHER, DIRECT" \
             || { echo "::error::daraja.co.tz/ads.txt is missing the AdSense publisher line."; exit 1; }
-          curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$AJIRA_ORIGIN/" | grep -Fq 'name="google-adsense-account"' \
+          curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$AJIRA_ORIGIN/career-guides" | grep -Fq 'name="google-adsense-account"' \
             || { echo "::error::Ajira no longer serves the google-adsense-account meta tag."; exit 1; }

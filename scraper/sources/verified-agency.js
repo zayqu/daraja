@@ -368,10 +368,9 @@ function relativeDeadline(value, now = new Date()) {
   if (!match) return null;
   const days = Number(match[1]);
   if (!Number.isFinite(days) || days < 0 || days > 120) return null;
-  const date = new Date(now);
-  date.setUTCDate(date.getUTCDate() + days);
-  date.setUTCHours(23, 59, 59, 0);
-  return date;
+  // End of that day in Tanzania (EAT, UTC+3): 20:59:59 UTC.
+  const local = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days, 20, 59, 59));
 }
 
 function locationFromPosting(posting) {

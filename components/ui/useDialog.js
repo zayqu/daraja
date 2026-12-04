@@ -17,6 +17,8 @@ import styles from "./Dialog.module.css";
  * - link: { href, label } opens the original advert in a new tab.
  * - checks: [label] every box must be ticked before confirming.
  * - reason: { label, placeholder, required, initial } a short text answer.
+ * - fields: [{ name, label, type: "url" | "date" | "checkbox", required, initial, hint }]
+ *   extra answers, returned as `values` ({ name: value }).
  * - tone: "danger" for destructive actions.
  * Native <dialog>: focus stays inside, Esc cancels. No form element inside, so it
  * can be rendered within a caller's own form.
@@ -28,6 +30,7 @@ export default function useDialog() {
   const [options, setOptions] = useState(null);
   const [ticked, setTicked] = useState([]);
   const [reason, setReason] = useState("");
+  const [values, setValues] = useState({});
 
   useEffect(() => {
     const dialog = ref.current;
@@ -35,16 +38,23 @@ export default function useDialog() {
   }, [options]);
 
   const finish = useCallback((confirmed) => {
-    const answer = { confirmed, reason: reason.trim() };
+    const trimmed = Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])
+    );
+    const answer = { confirmed, reason: reason.trim(), values: trimmed };
     ref.current?.close();
     setOptions(null);
     resolver.current?.(answer);
     resolver.current = null;
-  }, [reason]);
+  }, [reason, values]);
 
   const ask = useCallback((next) => {
     setTicked((next.checks || []).map(() => false));
     setReason(next.reason?.initial || "");
+    setValues(Object.fromEntries((next.fields || []).map((field) => [
+      field.name,
+      field.type === "checkbox" ? Boolean(field.initial) : field.initial || "",
+    ])));
     setOptions(next);
     return new Promise((resolve) => {
       resolver.current = resolve;
@@ -53,7 +63,12 @@ export default function useDialog() {
 
   const checksDone = !options?.checks?.length || ticked.every(Boolean);
   const reasonDone = !options?.reason?.required || reason.trim().length > 0;
-  const ready = checksDone && reasonDone;
+  const fieldsDone = (options?.fields || []).every((field) => {
+    if (!field.required) return true;
+    const value = values[field.name];
+    return field.type === "checkbox" ? value === true : String(value || "").trim().length > 0;
+  });
+  const ready = checksDone && reasonDone && fieldsDone;
 
   const dialog = (
     <dialog
@@ -104,6 +119,30 @@ export default function useDialog() {
               ))}
             </fieldset>
           ) : null}
+
+          {options.fields?.map((field) =>
+            field.type === "checkbox" ? (
+              <label key={field.name} className={styles.checkField}>
+                <input
+                  type="checkbox"
+                  checked={values[field.name] || false}
+                  onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.checked }))}
+                />
+                <span>{field.label}</span>
+              </label>
+            ) : (
+              <label key={field.name} className={styles.reason}>
+                <span>{field.label}{field.required ? "" : ` (${t("optional")})`}</span>
+                <input
+                  type={field.type || "text"}
+                  value={values[field.name] || ""}
+                  placeholder={field.placeholder || ""}
+                  onChange={(event) => setValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                />
+                {field.hint ? <small className={styles.hint}>{field.hint}</small> : null}
+              </label>
+            )
+          )}
 
           {options.reason ? (
             <label className={styles.reason}>

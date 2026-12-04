@@ -1,6 +1,13 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 3 December 2026
+Last updated: 4 December 2026
+
+## Release #258 deployed (4 December 2026)
+
+- Pre-checks on cPanel (read-only): crontab saved to `~/release-checks/crontab-before-258.txt` (both MZH lines present, plus Studio cron, process monitor, nproc guard, THA health import); disk 885 GB free (88% of shared volume); previous runtime kept as `runtime.previous`; no stray Daraja processes; load normal for the host.
+- Merged #258 (squash, `a21adae`). First release run failed only at "Publish stable cPanel release" with a GitHub HTTP 502; re-run of the failed job succeeded (migrations: none pending). Deployed with the canonical command: "Deployed Daraja commit a21adae… Live release ok". Rollback copy: `runtime.previous` (3 Dec release).
+- After: crontab identical to the saved copy (`diff` clean, both MZH lines). Live checks: release `a21adae`; /auth/signin loads no third-party script or request; client navigation from /jobs to /admin reloads the page clean with no third-party scripts; 8 public jobs, none with the discovery note; the three urgent jobs show their descriptions, "Deadline 4 December 2026" and "Closes today".
+- Found: the subdomain document root `~/ajira.daraja.co.tz/sw.js` is a static copy of the old Monetag worker served by LiteSpeed in front of the app, so the inert `public/sw.js` was not what browsers got. Backed up to `~/release-checks/sw.js.monetag-original` and replaced with the inert version; the live `/sw.js` now has no `importScripts`.
 
 ## Priority 0: third-party scripts on sensitive pages; Shugulika off (3 December 2026)
 
@@ -23,6 +30,17 @@ Last updated: 3 December 2026
 - Root cause found: `parseDeadline` stored a closing day as 23:59:59 UTC, which is 02:59 the next day in Tanzania. Every scraped deadline showed one day late and stayed listed about 3 hours after closing (174 current records, 20 live, read-only count). Now 23:59:59 EAT (20:59:59 UTC), also for "expiring in N days". Records still listed by their source are corrected by the next scrape after release; admin-edited records are untouched. The rest goes with the data cleanup (needs approval).
 - Job page said "2 days left" on 3 December for a 4 December deadline (it counted hours). Now counts Tanzania calendar days like the job cards ("1 day left").
 - Checks: `npm test` 509/509, ESLint clean.
+
+## Vacancy expiry without an official deadline (D-045) (3 December 2026)
+
+- Owner approved option B with safeguards. Rebased onto master after #258 was released. Released through a fresh branch from master (`release/vacancy-expiry`) because the old stacked branch conflicted with the squashed #258; #259 closed in its favour.
+- One owner: `lib/listing-expiry.js` (plain date logic, Tanzania time UTC+3). Expiry = end of the Tanzania day 14 days after the advert date, else the first discovery date; an official deadline always wins; extensions count 14 days from today and need fresh evidence.
+- Database (additive migration `20261203120000_job_listing_expiry`): `Job.deadlineWording`, `Job.listingStartedAt`, `Job.listingExpiresAt`, index `(active, listingExpiresAt)`, table `JobListingExtension` (who, from, to, evidence link, note). No existing row changes.
+- Publishing without a deadline (`/api/admin/jobs/[id]/moderate`): needs `sourceReviewed`, "advert gives no closing date" confirmation and the employer's own https advert (job-board hosts from the source catalogue, social media and shorteners refused; `*.go.tz` allowed). Adverts already older than 14 days are refused. Dates never reset on re-publish. Evidence stored in the audit log.
+- Extend (`/api/admin/jobs/[id]/extend`, admin only, origin-checked): fresh evidence + "checked today" confirmation, history on the admin job page, `JOB_LISTING_EXTENDED` audit entry.
+- Public: job list, detail, apply redirect, alerts, sitemap and saved jobs use the same open rule. Pages show "Application deadline not specified" / "Open until filled"; cards show "No deadline given". The expiry date is not sent to the browser on job pages. `JobPosting` keeps `validThrough` for official deadlines only.
+- Scraper: never writes the listing dates; archive steps close listings past their expiry like past deadlines.
+- Checks (local PostgreSQL, local-only test jobs): `npm test` 519/519, ESLint clean, `next build --webpack`. Browser: dialog prefills the employer link; Fursa link refused by the server; publish with "Open until filled" shows "Listed until 15 Dec 2026" for admins and "Open until filled" publicly; a 30-day-old advert refused; extension on a phone (390px) recorded with note and admin; second extension the same day refused; candidate gets 403; after expiry the archive step closes it and the public URL shows "This job has closed".
 
 ## Post-launch Batch A: job review, dialogs, language, phone theme (3 December 2026)
 

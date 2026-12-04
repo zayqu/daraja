@@ -4,6 +4,9 @@ import { parseAdminJob } from "@/lib/admin-job-input";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import prisma from "@/lib/prisma";
 import { hasInternalReviewText } from "@/lib/job-text";
+import listingExpiry from "@/lib/listing-expiry";
+
+const { isListingOpen } = listingExpiry;
 import { PUBLIC_JOBS_CACHE_TAG, getCategoryNames } from "@/lib/public-jobs";
 import { readProtectedJson } from "@/lib/request-security";
 
@@ -27,7 +30,7 @@ export async function PATCH(request, { params }) {
   const { actor, body, error } = await adminRequest(request, "admin-job-edit", 32_768);
   if (error) return error;
   const { id } = await params;
-  const existing = await prisma.job.findUnique({ where: { id }, select: { id: true, moderationStatus: true } });
+  const existing = await prisma.job.findUnique({ where: { id }, select: { id: true, moderationStatus: true, listingExpiresAt: true } });
   if (!existing) return NextResponse.json({ error: "Job not found" }, { status: 404 });
 
   const { data, error: invalid } = parseAdminJob(body, await getCategoryNames());
@@ -37,7 +40,9 @@ export async function PATCH(request, { params }) {
   }
 
   const now = new Date();
-  const stillOpen = Boolean(data.deadline && data.deadline.getTime() >= now.getTime());
+  // An official deadline set here wins; without one, a verified listing keeps
+  // its internal expiry (lib/listing-expiry.js).
+  const stillOpen = isListingOpen({ deadline: data.deadline, listingExpiresAt: existing.listingExpiresAt }, now);
   const job = await prisma.$transaction(async (tx) => {
     const updated = await tx.job.update({
       where: { id },

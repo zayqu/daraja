@@ -168,7 +168,7 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
   }
 
   function getShareMessage() {
-    const deadline = job.deadline ? formatDate(job.deadline) : "Not specified";
+    const deadline = job.deadline ? formatDate(job.deadline) : noDeadlineText;
 
     return [
       "📢 New Job Opportunity",
@@ -261,6 +261,11 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
         ? t("Closes today")
         : t(daysLeft(job.deadline) === 1 ? "{n} day left" : "{n} days left", { n: daysLeft(job.deadline) })
     : null;
+  // No official deadline: say so plainly. The internal listing expiry is
+  // never shown (owner decision, 3 Dec 2026).
+  const noDeadlineText = job?.deadlineWording === "OPEN_UNTIL_FILLED"
+    ? t("Open until filled")
+    : t("Application deadline not specified");
   const facts = job
     ? [
         job.salary ? { key: "salary", label: t("Salary"), value: job.salary } : null,
@@ -417,6 +422,15 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
                     <dd>{fact.value}</dd>
                   </div>
                 ))}
+                {!job.deadline && (
+                  <div>
+                    <dt>
+                      <span className={styles.factIcon}><Icon path={FACT_ICONS.deadline} /></span>
+                      <span className={styles.factLabel}>{t("Deadline")}</span>
+                    </dt>
+                    <dd>{noDeadlineText}</dd>
+                  </div>
+                )}
                 {job.deadline && (
                   <div>
                     <dt>

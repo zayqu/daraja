@@ -763,3 +763,19 @@ a real customer need, an accessibility or operational problem, or a measurable
 commercial improvement. Where Figma conflicts with accessibility (text
 contrast) or a standing owner rule (D-041 sign-in order), the requirement wins
 and the difference is recorded in `PROGRESS.md`.
+
+## D-045 - Vacancies without an official deadline: 14-day listing expiry
+
+**Status:** accepted (owner decision, 3 December 2026, option B)
+
+An official employer deadline always wins. A vacancy whose advert gives no
+closing date may be published only after an admin checks the employer's own
+advert (job boards and social media are not evidence) and confirms it states
+no deadline. It is listed until the end of the Tanzania day 14 days after the
+advert date, or after Daraja first found it when the advert is undated. The
+public page says "Application deadline not specified" (or keeps "Open until
+filled"); the internal date is never shown as a deadline and `JobPosting`
+omits `validThrough`. Scraping never sets or resets the dates. An admin may
+extend by 14 days from today only with fresh evidence; every extension is
+recorded with the admin. Expired listings are archived automatically (closed
+page kept). Plain date logic in `lib/listing-expiry.js`, no AI.

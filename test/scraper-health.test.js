@@ -26,7 +26,7 @@ test("expired vacancies are archived independently of source availability", asyn
 
   assert.equal(await archiveExpiredJobs(prisma, now), 3);
   assert.deepEqual(calls[0], {
-    where: { active: true, deadline: { lt: now } },
+    where: { active: true, OR: [{ deadline: { lt: now } }, { deadline: null, listingExpiresAt: { lt: now } }] },
     data: { active: false },
   });
 });

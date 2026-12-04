@@ -9,6 +9,7 @@ import JobCard from "@/components/ui/JobCard";
 import NavIcon from "@/components/ui/NavIcon";
 import dash from "@/components/dashboard/dashboard.module.css";
 import prisma from "@/lib/prisma";
+import listingExpiry from "@/lib/listing-expiry";
 import { getServerT } from "@/lib/i18n-server";
 
 export const metadata = {
@@ -38,6 +39,8 @@ const JOB_FIELDS = {
   experienceMaxYears: true,
   openings: true,
   deadline: true,
+  deadlineWording: true,
+  listingExpiresAt: true,
   active: true,
   featured: true,
   source: true,
@@ -84,7 +87,7 @@ export default async function MyJobsPage({ searchParams }) {
 
   const matches = ({ job }) =>
     !query || `${job.title} ${job.company}`.toLowerCase().includes(query.toLowerCase());
-  const isOpen = (job) => job.active && job.deadline && job.deadline >= now;
+  const isOpen = (job) => job.active && listingExpiry.isListingOpen(job, now);
   const lists = {
     saved: saved.filter((item) => isOpen(item.job)).map((item) => ({ ...item, kind: "saved" })),
     applied: applications.filter((item) => !ENDED.has(item.status)).map((item) => ({ ...item, kind: "application" })),

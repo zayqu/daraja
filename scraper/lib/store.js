@@ -2,6 +2,7 @@ const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
 const { createJobWithPositionSlug } = require("../../lib/job-slug");
 const { decidePublication, sourcePolicy } = require("./job-policy");
+const { closedListingWhere } = require("../../lib/listing-expiry");
 
 const AUTHORITATIVE_SNAPSHOT_SOURCES = new Set([
   "ajira",
@@ -75,10 +76,9 @@ async function archiveGenericJobTitles(prisma) {
 
 async function archiveExpiredJobs(prisma, now = new Date()) {
   const result = await prisma.job.updateMany({
-    where: {
-      active: true,
-      deadline: { lt: now },
-    },
+    // Official deadline passed, or (no official deadline) the internal
+    // listing expiry passed. Archived jobs keep their public URL as "closed".
+    where: { active: true, ...closedListingWhere(now) },
     data: { active: false },
   });
   return result.count;
@@ -276,7 +276,15 @@ async function saveJobs(
   for (const candidate of jobs) {
     const decision = decidePublication(candidate, source);
     // Review reasons inform the decision only; they are not Job columns.
-    const { reviewReasons: _reviewReasons, originalEvidence: _originalEvidence, ...job } = candidate;
+    // The internal listing dates belong to the admin review (lib/listing-expiry.js):
+    // a repeated scrape never sets or resets them.
+    const {
+      reviewReasons: _reviewReasons,
+      originalEvidence: _originalEvidence,
+      listingStartedAt: _listingStartedAt,
+      listingExpiresAt: _listingExpiresAt,
+      ...job
+    } = candidate;
     const existing = await findExistingJob(prisma, job, source);
 
     if (existing) {
@@ -316,11 +324,7 @@ async function saveJobs(
   }
 
   const expired = await prisma.job.updateMany({
-    where: {
-      source,
-      active: true,
-      deadline: { lt: now },
-    },
+    where: { source, active: true, ...closedListingWhere(now) },
     data: { active: false },
   });
   // Incomplete or editorially held source snapshots are not authoritative.

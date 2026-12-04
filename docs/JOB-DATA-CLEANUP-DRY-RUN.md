@@ -84,3 +84,21 @@ Same rules, run on current production rows (408 rows from the cleanup sources, 1
 Acronym results were not accepted: "NCAA" (8) becomes "Ngorongoro Conservation Area Authority (NCAA)" and "CBE" (8) becomes "College of Business Education (CBE)".
 
 These exceptions live in `data/job-cleanup-overrides.json` (data only, validated, each with a reason; records need an evidence link). The final count comes from the manual workflow "Job data cleanup (manual)" in dry-run mode; apply needs the owner's approval of that exact count.
+
+## Apply and rollback procedure (owner rules, 4 December 2026)
+
+1. **Dry run.** Run the workflow "Job data cleanup (manual)" with mode `dry-run` (read-only). The `cleanup-report.md` artifact lists every change: record id, live or not, field, original value, proposed value, rule and reason, and evidence link. It also gives the change-set fingerprint, a SHA-256 of the sorted list of id / field / original / proposed values.
+2. **Approval.** The owner approves that exact report: the fingerprint and the number of field changes. A count alone is not enough.
+3. **Apply.** Mode `apply` with `expect` (field changes) and `approved` (fingerprint). The script rebuilds the plan from live data and refuses if the fingerprint differs, so any added, removed or changed record or original value stops it. It then re-checks every original value inside one database transaction: if any differs, nothing is written. Each change gets a `JOB_DATA_CORRECTED` audit record with the fingerprint, before/after values, rules and evidence. Nothing is deleted.
+4. **Rollback.** Mode `rollback` with the fingerprint restores the original values from those audit records, in one transaction. A field changed by someone after the cleanup is left as it is and reported. Each restore is audited as `JOB_DATA_CORRECTION_REVERTED`.
+
+Verified locally on an isolated PostgreSQL database with all 19 migrations:
+- wrong fingerprint refused;
+- changed record refused;
+- approved set applied (6 field changes, explicit 13:00 UTC time kept);
+- re-run found nothing;
+- rollback restored 4 records and skipped 1 admin-edited field.
+
+### The overrides file is a controlled remediation artifact
+
+`data/job-cleanup-overrides.json` is a one-time remediation record for specific existing rows. Only the manual cleanup script reads it; the app, scrapers and publication rules never read it. Every entry names one record or one exact old value, has a reason, and, for records, an evidence link. After the approved cleanup is applied, its entries match nothing and become inactive (the run is idempotent); the file will then be emptied so it is not kept as a list of rules. Ongoing employer names, aliases and official domains belong in the employer directory planned in Phase 3, not in this file.

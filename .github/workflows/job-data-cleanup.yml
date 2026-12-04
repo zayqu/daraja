@@ -1,0 +1,67 @@
+name: Job data cleanup (manual)
+
+# Manual only. "dry-run" reads production and prints every proposed change
+# (old -> new). "apply" writes only when `expect` equals the number of
+# corrections in the dry run the owner approved; each change is audited
+# (JOB_DATA_CORRECTED) and anything edited since the dry run is skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run or apply"
+        required: true
+        default: dry-run
+        type: choice
+        options:
+          - dry-run
+          - apply
+      expect:
+        description: "apply only: the approved number of corrections"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-data-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Dry run
+        if: inputs.mode == 'dry-run'
+        # Direct Neon endpoint, not the pooler (see cpanel-staging-build.yml).
+        run: DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --json cleanup-plan.json | tee cleanup-report.txt
+      - name: Apply the approved count
+        if: inputs.mode == 'apply'
+        env:
+          EXPECT: ${{ inputs.expect }}
+        run: |
+          if ! [[ "$EXPECT" =~ ^[0-9]+$ ]]; then
+            echo "::error::apply needs expect=<approved number of corrections>"
+            exit 1
+          fi
+          DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --apply --expect="$EXPECT" --json cleanup-plan.json | tee cleanup-report.txt
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-data-cleanup-${{ inputs.mode }}-${{ github.run_number }}
+          path: |
+            cleanup-report.txt
+            cleanup-plan.json
+          if-no-files-found: ignore
+          retention-days: 30

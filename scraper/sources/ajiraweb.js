@@ -26,13 +26,24 @@ function extractDeadline(text) {
   return patterns.map((pattern) => value.match(pattern)?.[1]).find(Boolean) || null;
 }
 
+// "AKSHAR Mining Services Limited x11Vacancies August 2026" -> "AKSHAR Mining
+// Services Limited"; "NCAA Volunteer Opportunities 2026: 36 Positions" ->
+// "NCAA"; "Precision Air 20 Pilot Vacancies" -> "Precision Air". Only cuts
+// words away from the article title, never adds any.
+function companyFromArticleTitle(title) {
+  return cleanText(title)
+    .replace(/\s*x?\d+\s*(?=vacanc)/i, " ")
+    .replace(/\b(vacancies|vacancy|careers?|jobs?|volunteer|opportunit(?:y|ies)|internships?|recruitment|positions?)\b.*$/i, "")
+    .replace(/\s+\d{1,3}\s+[A-Za-z]+(?:\s+[A-Za-z]+)?\s*$/, "")
+    .replace(/[\s:,–—-]+$/, "")
+    .trim();
+}
+
 function extractCompany(title, categories = []) {
   const atCompany = cleanText(title).match(/\bat\s+(.+?)(?:\s+\|\s+|\s+[–—-]\s+|\s+\d{4}$|$)/i)?.[1];
   if (atCompany) return cleanText(atCompany);
 
-  const vacancyCompany = cleanText(title)
-    .replace(/\b(vacancies|vacancy|careers?|jobs?)\b.*$/i, "")
-    .trim();
+  const vacancyCompany = companyFromArticleTitle(title);
   const category = categories.find(
     (value) => !/^jobs? in tanzania$/i.test(value) && !/^latest jobs$/i.test(value)
   );
@@ -544,6 +555,7 @@ async function collectAjiraWebJobs({
 module.exports = {
   AJIRAWEB_FEED_URL,
   collectAjiraWebJobs,
+  companyFromArticleTitle,
   extractCompany,
   extractDeadline,
   extractOfficialUrl,

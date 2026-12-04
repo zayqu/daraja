@@ -31,6 +31,16 @@ Last updated: 4 December 2026
 - Job page said "2 days left" on 3 December for a 4 December deadline (it counted hours). Now counts Tanzania calendar days like the job cards ("1 day left").
 - Checks: `npm test` 509/509, ESLint clean.
 
+## Job title/employer cleanup: dry run (3 December 2026)
+
+- Added: deadline time zone correction (174 current records with the 23:59:59 UTC sentinel, 20 live, listed live first in `docs/JOB-DATA-CLEANUP-DRY-RUN.md`). Same audited, idempotent apply; stated times and admin-edited records untouched. Applying needs owner approval.
+
+- Owner approved preparing evidence-backed corrections; applying to production still needs approval.
+- `scraper/lib/job-cleanup.js` + `scripts/job-data-cleanup.js`: removal-only rules (the corrected value must be the old value with words removed, no dangling words), manual list for anything that needs the original page. Applies one audited transaction per record (`JOB_DATA_CORRECTED`, old and new values), skips records changed since the dry run, refuses unless `--expect` matches, idempotent. Never touches slugs, deadlines, descriptions, application links or source fields.
+- ajiraweb employer extractor fixed (`companyFromArticleTitle`): "x11Vacancies August 2026", "Volunteer Opportunities 2026: ...", "20 Pilot" no longer end up in the employer name.
+- Dry run on production (read-only, 408 records from ajiraweb and the verified agencies, same rules run in the browser against the query results): 45 automatic corrections (1 live), 8 for a person (1 live: the pending "Chief Executive Officer" with description text as employer). Report: `docs/JOB-DATA-CLEANUP-DRY-RUN.md`.
+- Checks: `npm test` (new `test/job-cleanup.test.js`: production examples, manual cases, dangling words, idempotence, audited apply that skips changed records).
+
 ## Vacancy expiry without an official deadline (D-045) (3 December 2026)
 
 - Owner approved option B with safeguards. Rebased onto master after #258 was released. Released through a fresh branch from master (`release/vacancy-expiry`) because the old stacked branch conflicted with the squashed #258; #259 closed in its favour.
@@ -1492,3 +1502,10 @@ Every batch must record:
 - This responds to GitHub-reviewed advisories `GHSA-2464-fhr4-w9xw`, `GHSA-p3m5-59mp-jv5r` and `GHSA-673q-mjm6-r5xr`, all of which list 16.4.1 as the patched Next.js 16 release.
 - The focused PR changes no schema, production data, provider configuration, DNS, payment behavior or feature flag.
 - Validation on PR #203: production dependency audit, full tests, ESLint, Prisma validation, production build, self-contained cPanel runtime smoke and packaging passed before the final documentation commit; the final head is revalidated before merge.
+
+### 4 December 2026: release #262 and migration lock fix
+
+- #262 (vacancy expiry, replaces #259) released: migration `20261203120000_job_listing_expiry` applied, deployed `4e5ef82`. Before: Neon backup branch `pre-release-262-2026-12-04` (expires 11 Dec). After: cron unchanged (both MZH lines), sw.js inert, public pages 200, no-deadline jobs without a review date show as closed, scraper re-run green.
+- The first release attempt failed safely (nothing applied): Prisma's migration lock 72707369 was still held by an idle pooled connection left by the #258 release. With owner approval that one connection was ended and the release re-run. #262 leaked the lock again, so the cause is structural: `prisma migrate deploy` ran through Neon's PgBouncer pooler.
+- Fix (in #263): both migration steps now use Neon's direct endpoint (`-pooler` removed from the host; same database and credentials).
+- #260 replayed on master as #263 (#260 closed). Cleanup data is not applied: it needs a fresh dry run and owner approval of the exact count.

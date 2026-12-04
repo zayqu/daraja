@@ -109,6 +109,7 @@
   font-weight: 600;
 }
 
+.reason input,
 .reason textarea {
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--color-border-strong);
@@ -118,6 +119,28 @@
   font: inherit;
   font-weight: 400;
   resize: vertical;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.checkField {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.checkField input {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.05rem;
+  accent-color: var(--color-teal-deep);
 }
 
 .actions {

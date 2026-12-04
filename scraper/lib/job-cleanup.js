@@ -140,6 +140,90 @@ function buildCleanupPlan(jobs) {
   return { auto, manual };
 }
 
+// Owner-approved exceptions (data/job-cleanup-overrides.json). Data only, never
+// code: exclusions drop a rule's proposal for one record, renames replace a
+// removal-only result with an official full name, and records set verified
+// values (employer name, or an explicit closing time with its timezone).
+// Every entry needs a reason; records also need evidence.
+const OVERRIDE_FIELDS = new Set(["title", "company", "deadline"]);
+
+function validateOverrides(overrides = {}) {
+  const errors = [];
+  const ids = /^[a-z0-9]{20,40}$/;
+  for (const item of overrides.exclude || []) {
+    if (!ids.test(item?.id || "")) errors.push(`exclude: bad id ${item?.id}`);
+    if (!Array.isArray(item?.fields) || !item.fields.length || item.fields.some((f) => !OVERRIDE_FIELDS.has(f))) errors.push(`exclude ${item?.id}: fields must be title, company or deadline`);
+    if (!squash(item?.reason)) errors.push(`exclude ${item?.id}: reason required`);
+  }
+  for (const item of overrides.records || []) {
+    if (!ids.test(item?.id || "")) errors.push(`records: bad id ${item?.id}`);
+    const set = item?.set || {};
+    const keys = Object.keys(set);
+    if (!keys.length || keys.some((f) => !OVERRIDE_FIELDS.has(f))) errors.push(`records ${item?.id}: set only title, company or deadline`);
+    for (const f of ["title", "company"]) {
+      if (f in set && (!squash(set[f]) || squash(set[f]).length > 120 || /[<>]/.test(set[f]))) errors.push(`records ${item?.id}: invalid ${f}`);
+    }
+    // An explicit closing time must carry its timezone; never guess one.
+    if ("deadline" in set && (!/(?:Z|[+-]\d{2}:\d{2})$/.test(String(set.deadline)) || Number.isNaN(new Date(set.deadline).getTime()))) {
+      errors.push(`records ${item?.id}: deadline needs an ISO time with a timezone`);
+    }
+    if (!/^https:\/\//.test(item?.evidence || "")) errors.push(`records ${item?.id}: https evidence link required`);
+    if (!squash(item?.reason)) errors.push(`records ${item?.id}: reason required`);
+  }
+  for (const item of overrides.renames || []) {
+    if (!["title", "company"].includes(item?.field)) errors.push("renames: field must be title or company");
+    if (!squash(item?.from) || !squash(item?.to) || squash(item.to).length > 120) errors.push(`renames: from/to required (${item?.from})`);
+    if (!squash(item?.reason)) errors.push(`renames ${item?.from}: reason required`);
+  }
+  if (errors.length) throw new Error(`Invalid cleanup overrides:\n${errors.join("\n")}`);
+  return overrides;
+}
+
+// current: Map id -> { id, source, slug, active, title, company, deadline } for
+// every record the overrides name (the script loads them separately).
+function applyOverrides(plan, overrides, current = new Map()) {
+  validateOverrides(overrides);
+  const excluded = new Map((overrides.exclude || []).map((item) => [item.id, new Set(item.fields)]));
+  const recordIds = new Set((overrides.records || []).map((item) => item.id));
+  // A verified record replaces the rule's proposal for the fields it sets.
+  const recordFields = new Map((overrides.records || []).map((item) => [item.id, Object.keys(item.set)]));
+  const auto = [];
+  for (const item of plan.auto) {
+    const skip = [...(excluded.get(item.id) || []), ...(recordFields.get(item.id) || [])];
+    const change = { ...item.change };
+    for (const field of skip) delete change[field];
+    const rename = (overrides.renames || []).find((r) => r.field in change && squash(item.before[r.field]) === squash(r.from));
+    if (rename) change[rename.field] = squash(rename.to);
+    if (!Object.keys(change).length) continue;
+    const before = {};
+    const after = {};
+    for (const field of Object.keys(change)) {
+      before[field] = item.before[field];
+      after[field] = field === "deadline" ? new Date(change[field]).toISOString() : change[field];
+    }
+    auto.push({ ...item, change, before, after, rules: rename ? [...item.rules, "verified-canonical-name"] : item.rules });
+  }
+  const manual = plan.manual.filter((item) => !recordIds.has(item.id));
+  for (const record of overrides.records || []) {
+    const job = current.get(record.id);
+    if (!job) continue; // gone since the overrides were written: nothing to do
+    const change = {};
+    const before = {};
+    const after = {};
+    for (const [field, value] of Object.entries(record.set)) {
+      const next = field === "deadline" ? new Date(value) : squash(value);
+      const now = field === "deadline" ? (job.deadline ? new Date(job.deadline).toISOString() : null) : job[field];
+      if ((field === "deadline" ? next.toISOString() : next) === now) continue;
+      change[field] = next;
+      before[field] = now;
+      after[field] = field === "deadline" ? next.toISOString() : next;
+    }
+    if (!Object.keys(change).length) continue;
+    auto.push({ id: record.id, kind: "auto", rules: ["verified-override"], evidence: record.evidence, reason: record.reason, source: job.source, slug: job.slug, active: job.active, title: job.title, change, before, after });
+  }
+  return { auto, manual };
+}
+
 // Applies the plan one job at a time: only title/company change, each with an
 // audit entry holding the before and after values. Re-running finds nothing.
 async function applyCleanupPlan(prisma, plan) {
@@ -160,7 +244,13 @@ async function applyCleanupPlan(prisma, plan) {
           action: "JOB_DATA_CORRECTED",
           entityType: "Job",
           entityId: item.id,
-          metadata: { rules: item.rules, before: item.before, after: item.after, source: item.source },
+          metadata: {
+            rules: item.rules,
+            before: item.before,
+            after: item.after,
+            source: item.source,
+            ...(item.evidence ? { evidence: item.evidence, reason: item.reason } : {}),
+          },
         },
       });
       applied += 1;
@@ -172,6 +262,8 @@ async function applyCleanupPlan(prisma, plan) {
 module.exports = {
   CLEANUP_SOURCES,
   applyCleanupPlan,
+  applyOverrides,
+  validateOverrides,
   buildCleanupPlan,
   buildDeadlinePlan,
   proposeDeadlineCorrection,

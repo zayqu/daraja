@@ -1,0 +1,46 @@
+{
+  "_comment": "Owner-approved, evidence-backed exceptions to the automatic cleanup rules (4 Dec 2026). Data only: each entry is validated by scraper/lib/job-cleanup.js and applied with an audit record. The cleanup still runs only by hand with --apply --expect=N.",
+  "exclude": [
+    {
+      "id": "cmwdjyy630006cz1zww358j8v",
+      "fields": ["deadline"],
+      "reason": "Advert dates conflict (by 5 Nov 2026 12pm vs Close Date 05/12/2026); returned to review."
+    },
+    {
+      "id": "cmwxd8fhj000bep419ioh6szq",
+      "fields": ["deadline"],
+      "reason": "Advert says the vacancy closed on 27 Nov 2026; archived."
+    }
+  ],
+  "records": [
+    {
+      "id": "cmwxd8hhl000eep41tqfkivq3",
+      "set": {
+        "company": "Management and Development for Health (MDH)",
+        "deadline": "2026-12-07T16:00:00+03:00"
+      },
+      "evidence": "https://www.careeroptionsafricagroup.com/jobs/detail/chief-executive-officer-at-management-and-development-for-health-mdh-20912",
+      "reason": "Advert: 'no later than December 07, 2026 at 1600hrs'; employer named in the advert."
+    },
+    {
+      "id": "cmwxd8i22000fep41l2p2cp74",
+      "set": { "company": "World Vision Tanzania (WVT)" },
+      "evidence": "https://www.careeroptionsafricagroup.com/jobs/detail/technical-lead-health-and-nutrition-at-world-vision-tanzania-wvt-jobs-vacancy-employment-november-2026-20910",
+      "reason": "Employer name without listing noise; application on World Vision's Workday site."
+    }
+  ],
+  "renames": [
+    {
+      "field": "company",
+      "from": "NCAA Volunteer Opportunities 2026: 36 Positions for Graduates and Young Tanzanians",
+      "to": "Ngorongoro Conservation Area Authority (NCAA)",
+      "reason": "Use the official full name, not the bare acronym."
+    },
+    {
+      "field": "company",
+      "from": "CBE Volunteer Instructor",
+      "to": "College of Business Education (CBE)",
+      "reason": "Use the official full name, not the bare acronym."
+    }
+  ]
+}

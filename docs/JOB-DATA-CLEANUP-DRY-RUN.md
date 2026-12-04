@@ -61,3 +61,26 @@ These live records were published by an admin, so the scraper never rewrites the
 The dry run prints the deadline corrections live first; the `--expect=N` count covers both parts (re-check N from the dry run on the day).
 
 Why new noise stops: PR #258 fixed the verified-agency extractor; this change fixes the ajiraweb employer extractor (`companyFromArticleTitle`). The "Deadline" titles came from an older ajiraweb version; the current parser already rejects table labels as titles.
+
+## Fresh dry run, 4 December 2026 (production, read-only)
+
+Same rules, run on current production rows (408 rows from the cleanup sources, 198 dated rows).
+
+- Name/title rules: 45 automatic (1 live), 8 need a person (1 in review). Same count as 3 December.
+- Deadline rule (23:59:59 UTC -> 23:59:59 Tanzania time): 164 records (6 live).
+
+### Checked against the employer adverts (live first)
+
+| Job | Advert says | Decision |
+|---|---|---|
+| Manager, Custody Operations Tanzania (Standard Chartered) | Posting End Date 08/12/2026, no time | Rule correct |
+| Technical Lead – Health and Nutrition (World Vision Tanzania) | before 9 December 2026, no time | Rule correct; employer name "World Vision Tanzania (WVT)" (verified record) |
+| Content & Strategy Associate | Closes 20 Dec 2026, no time | Rule correct. Employer shown as "Niajiri Platform", which is a recruitment platform; hiring organisation not confirmed (open item) |
+| Mwandishi Mwendesha Ofisi II (Siha District Council, Ajira portal) | Date only | Rule correct |
+| Sales & Reservation Officer | "This job closed on 27 Nov 2026" | Not a timezone case: archived on 4 Dec with owner approval (audit JOB_ARCHIVED) |
+| Legal Officer (SimplePay Capital) | "by 5th November 2026 12pm" vs Close Date 05/12/2026 | Conflict: returned to review on 4 Dec with owner approval (audit JOB_QUARANTINED); deadline excluded |
+| Chief Executive Officer (Management and Development for Health, in review) | "December 07, 2026 at 1600hrs" | Blanket rule would be wrong: verified record sets 16:00 Tanzania time and the employer name |
+
+Acronym results were not accepted: "NCAA" (8) becomes "Ngorongoro Conservation Area Authority (NCAA)" and "CBE" (8) becomes "College of Business Education (CBE)".
+
+These exceptions live in `data/job-cleanup-overrides.json` (data only, validated, each with a reason; records need an evidence link). The final count comes from the manual workflow "Job data cleanup (manual)" in dry-run mode; apply needs the owner's approval of that exact count.

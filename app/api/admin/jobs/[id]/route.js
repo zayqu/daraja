@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { parseAdminJob } from "@/lib/admin-job-input";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import prisma from "@/lib/prisma";
+import { hasInternalReviewText } from "@/lib/job-text";
 import listingExpiry from "@/lib/listing-expiry";
 
 const { isListingOpen } = listingExpiry;
@@ -34,6 +35,9 @@ export async function PATCH(request, { params }) {
 
   const { data, error: invalid } = parseAdminJob(body, await getCategoryNames());
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
+  if (existing.moderationStatus === "PUBLISHED" && hasInternalReviewText(data.description)) {
+    return NextResponse.json({ error: "A published vacancy needs the employer's job description, not the discovery note." }, { status: 400 });
+  }
 
   const now = new Date();
   // An official deadline set here wins; without one, a verified listing keeps

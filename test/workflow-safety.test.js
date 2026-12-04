@@ -86,3 +86,13 @@ test("watchdog checks the app every 30 minutes without waking the database", () 
   assert.match(watchdog, /Database-backed pages respond \(hourly\)\n\s+if: github\.event\.schedule != '37 \* \* \* \*'/);
   assert.match(readFileSync(join(__dirname, "..", "lib/features.js"), "utf8"), /const TTL_MS = 10 \* 60_000;/);
 });
+
+test("job data cleanup is manual, least privilege and needs an approved count", () => {
+  const cleanup = readFileSync(join(__dirname, "..", ".github", "workflows", "job-data-cleanup.yml"), "utf8");
+  assert.match(cleanup, /on:\s*\n\s*workflow_dispatch:/);
+  assert.doesNotMatch(cleanup, /\n\s*(?:push|schedule|pull_request):/);
+  assert.match(cleanup, /permissions:\s*\n\s*contents:\s*read/);
+  assert.match(cleanup, /--apply --expect="\$EXPECT"/);
+  assert.match(cleanup, /\$\{DATABASE_URL\/-pooler\.\/\.\}/);
+  assert.doesNotMatch(cleanup, /\bprisma\s+migrate\b/);
+});

@@ -100,3 +100,58 @@ test("Applying a deadline correction skips a record whose deadline changed since
   assert.equal(updates[0].id, "a");
   assert.equal(updates[0].data.deadline.toISOString(), "2026-12-04T20:59:59.000Z");
 });
+
+// Owner-approved overrides (4 Dec 2026): data only, validated, audited.
+const { applyOverrides, validateOverrides } = require("../scraper/lib/job-cleanup");
+const realOverrides = require("../data/job-cleanup-overrides.json");
+
+test("the committed overrides file is valid", () => {
+  assert.doesNotThrow(() => validateOverrides(realOverrides));
+});
+
+test("overrides reject guessed timezones, missing evidence and unknown fields", () => {
+  const base = { id: "cmwxd8hhl000eep41tqfkivq3", evidence: "https://example.org/advert", reason: "advert" };
+  assert.throws(() => validateOverrides({ records: [{ ...base, set: { deadline: "2026-12-07T16:00:00" } }] }), /timezone/);
+  assert.throws(() => validateOverrides({ records: [{ ...base, evidence: "", set: { company: "MDH" } }] }), /evidence/);
+  assert.throws(() => validateOverrides({ records: [{ ...base, set: { description: "x" } }] }), /set only/);
+  assert.throws(() => validateOverrides({ records: [{ ...base, set: { company: "<script>" } }] }), /invalid company/);
+  assert.throws(() => validateOverrides({ exclude: [{ id: base.id, fields: ["deadline"] }] }), /reason/);
+});
+
+test("exclusions, renames and verified records reshape the plan", () => {
+  const id = (n) => `cm${String(n).padStart(23, "0")}`;
+  const plan = {
+    auto: [
+      { id: id(1), kind: "auto", rules: ["employer-from-article-title"], before: { company: "NCAA Volunteer Opportunities 2026" }, after: { company: "NCAA" }, change: { company: "NCAA" }, source: "ajiraweb", active: false },
+      { id: id(2), kind: "auto", rules: ["deadline-tanzania-end-of-day"], before: { deadline: "2026-12-05T23:59:59.000Z" }, after: { deadline: "2026-12-05T20:59:59.000Z" }, change: { deadline: new Date("2026-12-05T20:59:59.000Z") }, source: "x", active: true },
+      { id: id(3), kind: "auto", rules: ["deadline-tanzania-end-of-day"], before: { deadline: "2026-12-07T23:59:59.000Z" }, after: { deadline: "2026-12-07T20:59:59.000Z" }, change: { deadline: new Date("2026-12-07T20:59:59.000Z") }, source: "x", active: true },
+      { id: id(4), kind: "auto", rules: ["deadline-tanzania-end-of-day"], before: { deadline: "2026-12-09T23:59:59.000Z" }, after: { deadline: "2026-12-09T20:59:59.000Z" }, change: { deadline: new Date("2026-12-09T20:59:59.000Z") }, source: "x", active: true },
+    ],
+    manual: [{ id: id(3), kind: "manual", reasons: ["Employer field holds description text"] }],
+  };
+  const overrides = {
+    exclude: [{ id: id(2), fields: ["deadline"], reason: "conflicting dates" }],
+    records: [
+      { id: id(3), set: { company: "Management and Development for Health (MDH)", deadline: "2026-12-07T16:00:00+03:00" }, evidence: "https://example.org/mdh", reason: "advert states 1600hrs" },
+      { id: id(4), set: { company: "World Vision Tanzania (WVT)" }, evidence: "https://example.org/wv", reason: "noise" },
+    ],
+    renames: [{ field: "company", from: "NCAA Volunteer Opportunities 2026", to: "Ngorongoro Conservation Area Authority (NCAA)", reason: "full name" }],
+  };
+  const current = new Map([
+    [id(3), { id: id(3), source: "x", active: true, title: "CEO", company: "al culture: Foster...", deadline: new Date("2026-12-07T23:59:59.000Z") }],
+    [id(4), { id: id(4), source: "x", active: true, title: "Lead", company: "World Vision Tanzania (WVT) Jobs Vacancy", deadline: new Date("2026-12-09T23:59:59.000Z") }],
+  ]);
+  const out = applyOverrides(plan, overrides, current);
+  const byId = (n, rule) => out.auto.filter((item) => item.id === id(n) && (!rule || item.rules.includes(rule)));
+  assert.equal(byId(1)[0].after.company, "Ngorongoro Conservation Area Authority (NCAA)");
+  assert.ok(byId(1)[0].rules.includes("verified-canonical-name"));
+  assert.equal(byId(2).length, 0, "excluded deadline is dropped");
+  // Explicit 16:00 EAT replaces the end-of-day rule; nothing else for that job.
+  assert.equal(byId(3).length, 1);
+  assert.equal(byId(3)[0].after.deadline, "2026-12-07T13:00:00.000Z");
+  assert.equal(byId(3)[0].after.company, "Management and Development for Health (MDH)");
+  assert.equal(out.manual.length, 0);
+  // A company-only record keeps the job's valid deadline correction.
+  assert.equal(byId(4, "deadline-tanzania-end-of-day").length, 1);
+  assert.equal(byId(4, "verified-override")[0].after.company, "World Vision Tanzania (WVT)");
+});

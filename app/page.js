@@ -549,7 +549,7 @@ export default async function Home() {
         <main id="main-content">
           <section className="hero" aria-labelledby="hero-title">
             <div className="hero-inner">
-              <h1 id="hero-title">{t("Karibu! Find your next job.")}</h1>
+              <h1 id="hero-title">{t("Welcome! Find your next job.")}</h1>
               <p className="hero-lead">{heroSummary(stats.liveJobs, t)}</p>
 
               <form action="/jobs" method="get" className="hero-search" role="search">

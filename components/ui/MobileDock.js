@@ -7,7 +7,9 @@ import { mobileDockEnabledPath } from "@/lib/mobile-navigation";
 import { activeMenuHref, dashboardMenu, secondaryMenuSections } from "@/lib/dashboard-navigation";
 import NavIcon from "@/components/ui/NavIcon";
 import LanguageSwitch from "@/components/LanguageSwitch";
+import { AppearanceSetting } from "@/components/ThemeControls";
 import { useT } from "@/components/LanguageProvider";
+import { isSensitivePage } from "@/lib/sensitive-pages";
 import { DarajaLinks, INTERNSHIPS_HREF, MenuRows, MenuSections, SignOutButton } from "@/components/ui/MenuList";
 import styles from "./MobileDock.module.css";
 
@@ -36,6 +38,7 @@ export default function MobileDock({
 }) {
   const t = useT();
   const pathname = usePathname();
+  const showName = isSensitivePage(pathname, "");
   const searchParams = useSearchParams();
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeButtonRef = useRef(null);
@@ -116,8 +119,10 @@ export default function MobileDock({
             <div className={styles.sheetHandle} aria-hidden="true" />
             <div className={styles.sheetHeader}>
               <div className={styles.identity}>
-                <strong>{menu ? userName || t("Your account") : "Daraja"}</strong>
-                <span>{menu ? t(menu.roleLabel) : "Kazi na fursa Tanzania"}</span>
+                {/* Public pages can carry ad scripts: the person's name is shown only on
+                    pages where no third-party script runs (lib/sensitive-pages.js). */}
+                <strong>{menu ? (showName ? userName : "") || t("Your account") : "Daraja"}</strong>
+                <span>{menu ? t(menu.roleLabel) : t("Jobs and opportunities in Tanzania")}</span>
               </div>
               <button
                 ref={closeButtonRef}
@@ -139,6 +144,10 @@ export default function MobileDock({
                   compactSettings
                 />
                 <LanguageSwitch full />
+                <div className={styles.appearance}>
+                  <span>{t("Appearance")}</span>
+                  <AppearanceSetting />
+                </div>
                 <DarajaLinks onNavigate={close} />
                 <SignOutButton />
               </>
@@ -154,6 +163,10 @@ export default function MobileDock({
                 </div>
                 <MenuRows items={GUEST_ROWS} onNavigate={close} />
                 <LanguageSwitch full />
+                <div className={styles.appearance}>
+                  <span>{t("Appearance")}</span>
+                  <AppearanceSetting />
+                </div>
                 <DarajaLinks onNavigate={close} />
               </>
             )}

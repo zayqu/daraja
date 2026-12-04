@@ -1,5 +1,6 @@
 "use client";
 
+import { THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
 import { useState, useEffect, useCallback } from "react";
 import formatJobTitle from "@/lib/job-title.cjs";
 import Link from "next/link";
@@ -151,9 +152,13 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
     return days <= 7 && days > 0;
   }
 
+  // Calendar days in Tanzania, like the job cards: a job closing tomorrow
+  // says "1 day left" whatever the hour.
   function daysLeft(value) {
     if (!value) return null;
-    return Math.ceil((new Date(value) - new Date()) / 86400000);
+    const EAT = 3 * 60 * 60 * 1000;
+    const day = (time) => Math.floor((time + EAT) / 86400000);
+    return day(new Date(value).getTime()) - day(Date.now());
   }
 
   function getDeadlineClass(value) {
@@ -270,7 +275,17 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
   function renderApplyAction() {
     if (canApplyOnDaraja) {
       return (
-        <button type="button" className={styles.primaryAction} onClick={() => setApplyOpen(true)}>
+        <button type="button" className={styles.primaryAction} onClick={() => {
+          // Ad code already in this page could read the CV in the sheet:
+          // open it on a fresh page instead (no third-party scripts with ?apply=1).
+          if (window[THIRD_PARTY_FLAG]) {
+            // A full page load is the point here, so not router.push().
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign(`${window.location.origin}${window.location.pathname}?apply=1`);
+            return;
+          }
+          setApplyOpen(true);
+        }}>
           {t("Apply with Daraja CV")}
         </button>
       );
@@ -442,6 +457,9 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
           <article className={`${styles.card} ${styles.contentCard}`} aria-labelledby="description-title">
             <h2 id="description-title" className="sr-only">{t("Position description")}</h2>
             <div className={styles.description}>
+              {!job.description ? (
+                <p>{t("The full job description is in the employer's advert. Use Apply now to open it.")}</p>
+              ) : null}
               {structureJobDescription(job.description, { company: job.company }).map((section) => (
                 <section key={section.id} className={styles.descriptionSection}>
                   <h3>{section.title}</h3>

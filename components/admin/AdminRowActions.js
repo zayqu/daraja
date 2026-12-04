@@ -1,29 +1,60 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "@/components/dashboard/dashboard.module.css";
+import useDialog from "@/components/ui/useDialog";
+
+// The checks an editor confirms before a vacancy goes live (D-029). The
+// server still refuses publication unless `sourceReviewed` is sent.
+const SOURCE_CHECKS = [
+  "The original advert is from the employer or an official source",
+  "Employer name and job title match the original advert",
+  "The closing date matches the original advert",
+  "The application email or link is the employer's own",
+];
 
 // Buttons that call an admin API, optionally after a confirmation or a typed
 // reason, then refresh the server-rendered list.
 //
-// actions: [{ label, method, url, body, confirm, askReason, tone }]
+// actions: [{ label, method, url, body, confirm, askReason, verifySource, review, tone }]
+// `review` ({ title, company, deadline, source, sourceUrl, applicationUrl })
+// is shown in the publish check so the editor sees the evidence in one place.
 export default function AdminRowActions({ actions, links = [] }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [dialog, ask] = useDialog();
 
   async function run(action) {
-    if (action.confirm && !window.confirm(action.confirm)) return;
+    if (busy) return;
     let body = action.body || {};
+    if (action.confirm) {
+      const { confirmed } = await ask({
+        title: action.label,
+        message: action.confirm,
+        confirmLabel: action.label,
+        tone: action.tone === "danger" ? "danger" : "primary",
+      });
+      if (!confirmed) return;
+    }
     if (action.verifySource) {
-      const confirmation = window.prompt(
-        "Open the original notice and verify the employer, full job content, closing date and application link. Type VERIFIED to confirm your review:"
-      );
-      if (confirmation !== "VERIFIED") {
-        setError("Original-source review was not confirmed.");
-        return;
-      }
+      const review = action.review || {};
+      const { confirmed } = await ask({
+        title: "Review and publish",
+        message: "Open the original advert and confirm each check. The vacancy goes live as soon as you publish.",
+        details: [
+          ["Job", review.title],
+          ["Employer", review.company],
+          ["Closing date", review.deadline || "Not stated (cannot publish)"],
+          ["Source", review.source],
+          ["Apply via", review.applicationUrl],
+        ],
+        link: review.sourceUrl ? { href: review.sourceUrl, label: "Open the original advert" } : null,
+        checks: SOURCE_CHECKS,
+        confirmLabel: "Publish",
+      });
+      if (!confirmed) return;
       body = {
         ...body,
         sourceReviewed: true,
@@ -31,13 +62,14 @@ export default function AdminRowActions({ actions, links = [] }) {
       };
     }
     if (action.askReason) {
-      const reason = window.prompt(action.askReason);
-      if (reason === null) return;
-      if (!reason.trim()) {
-        setError("A reason is required.");
-        return;
-      }
-      body = { ...body, note: reason.trim(), reason: reason.trim() };
+      const { confirmed, reason } = await ask({
+        title: action.label,
+        reason: { label: action.askReason, required: true },
+        confirmLabel: action.label,
+        tone: action.tone === "danger" ? "danger" : "primary",
+      });
+      if (!confirmed) return;
+      body = { ...body, note: reason, reason };
     }
     setBusy(action.label);
     setError("");
@@ -104,6 +136,7 @@ export default function AdminRowActions({ actions, links = [] }) {
         ) : null}
       </div>
       {error ? <p className={styles.errorText} role="alert">{error}</p> : null}
+      {dialog}
     </div>
   );
 }
@@ -114,6 +147,18 @@ export function BulkActions({ formId, url, actions }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [count, setCount] = useState(0);
+  const [dialog, ask] = useDialog();
+  const recount = () => setCount(selectedIds().length);
+
+  // Keep "N selected" in step with the row checkboxes, wherever they are.
+  useEffect(() => {
+    const onChange = (event) => {
+      if (event.target?.name === "ids" && event.target.getAttribute("form") === formId) recount();
+    };
+    document.addEventListener("change", onChange);
+    return () => document.removeEventListener("change", onChange);
+  });
 
   function selectedIds() {
     return [...document.querySelectorAll(`input[name="ids"][form="${formId}"]:checked`)].map((input) => input.value);
@@ -126,11 +171,19 @@ export function BulkActions({ formId, url, actions }) {
       return;
     }
     let note = "";
+    const plural = `${ids.length} job${ids.length === 1 ? "" : "s"}`;
     if (action.askReason) {
-      note = window.prompt(`${action.askReason} (${ids.length} selected)`) || "";
-      if (!note.trim()) return;
-    } else if (!window.confirm(`${action.label} ${ids.length} job${ids.length === 1 ? "" : "s"}?`)) {
-      return;
+      const answer = await ask({
+        title: `${action.label} ${plural}`,
+        reason: { label: action.askReason, required: true },
+        confirmLabel: action.label,
+        tone: "danger",
+      });
+      if (!answer.confirmed) return;
+      note = answer.reason;
+    } else {
+      const answer = await ask({ title: `${action.label} ${plural}?`, confirmLabel: action.label });
+      if (!answer.confirmed) return;
     }
     setBusy(action.label);
     setMessage("");
@@ -144,6 +197,7 @@ export function BulkActions({ formId, url, actions }) {
       if (!response.ok) throw new Error(payload.error || "That did not work.");
       setMessage(`Updated ${payload.updated}${payload.skipped ? `, skipped ${payload.skipped} (employer not verified)` : ""}.`);
       router.refresh();
+      setCount(0);
     } catch (actionError) {
       setMessage(actionError.message);
     } finally {
@@ -160,10 +214,12 @@ export function BulkActions({ formId, url, actions }) {
             for (const input of document.querySelectorAll(`input[name="ids"][form="${formId}"]`)) {
               input.checked = event.target.checked;
             }
+            recount();
           }}
         />{" "}
         Select all on this page
       </label>
+      <span className={styles.subtle} aria-live="polite">{count ? `${count} selected` : ""}</span>
       {actions.map((action) => (
         <button
           key={action.label}
@@ -176,6 +232,7 @@ export function BulkActions({ formId, url, actions }) {
         </button>
       ))}
       {message ? <span className={styles.subtle} role="status">{message}</span> : null}
+      {dialog}
     </div>
   );
 }

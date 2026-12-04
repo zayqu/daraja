@@ -49,7 +49,7 @@ test("CRDB collects only open public Tanzanian vacancies", async () => {
   assert.equal(bank.source, "crdb-bank-careers");
   assert.equal(bank.sourceUrl, CRDB_CAREERS_URL);
   assert.equal(bank.applicationUrl, CRDB_APPLY_URL);
-  assert.equal(bank.deadline.toISOString(), "2099-10-14T23:59:59.000Z");
+  assert.equal(bank.deadline.toISOString(), "2099-10-14T20:59:59.000Z");
   assert.match(bank.description, /Job Purpose/);
   const insurance = jobs.find((job) => job.sourceId === "crdb-2446");
   assert.equal(insurance.company, "CRDB Insurance Company Limited");

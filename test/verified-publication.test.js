@@ -11,7 +11,7 @@ const verified = {
   company: "Example Bank",
   location: "Dar es Salaam",
   description: "The successful applicant will assess operational risks, review controls, and prepare reports. Applicants need relevant financial-services experience.",
-  deadline: new Date("2026-11-30T23:59:59Z"),
+  deadline: new Date("2026-11-30T20:59:59Z"),
   sourceUrl: "https://careers.example.co.tz/jobs/42",
   applicationUrl: "https://careers.example.co.tz/apply/42",
   originalEvidence: {
@@ -24,7 +24,7 @@ test("only fully verified, unexpired vacancies qualify", () => {
   assert.deepEqual(validateVacancy(verified, now), { eligible: true, reasons: [] });
   for (const changed of [
     { deadline: null },
-    { deadline: new Date("2026-11-09T23:59:59Z") },
+    { deadline: new Date("2026-11-09T20:59:59Z") },
     { company: "Employer in Tanzania" },
     { title: "Application Email" },
     { description: "Visit the employer website for details." },
@@ -71,7 +71,7 @@ test("eligible jobs get an editorial description and retain application provenan
 
 test("ISO date-only closing dates remain open through the advertised date", () => {
   const { parseDeadline } = require("../scraper/lib/jobs");
-  assert.equal(parseDeadline("2026-11-30").toISOString(), "2026-11-30T23:59:59.000Z");
+  assert.equal(parseDeadline("2026-11-30").toISOString(), "2026-11-30T20:59:59.000Z");
   assert.equal(validateVacancy({ ...verified, deadline: "2026-11-30" }, now).eligible, true);
   assert.equal(parseDeadline("2026-02-30"), null);
 });

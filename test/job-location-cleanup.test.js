@@ -30,5 +30,5 @@ test("normalization recovers an embedded deadline without polluting location", (
   });
 
   assert.equal(job.location, "Dar es Salaam, Tanzania");
-  assert.equal(job.deadline.toISOString(), "2026-08-31T23:59:59.000Z");
+  assert.equal(job.deadline.toISOString(), "2026-08-31T20:59:59.000Z");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import useDialog from "@/components/ui/useDialog";
 import {
   EXPERIENCE_LEVELS,
   JOB_CATEGORIES,
@@ -15,6 +16,7 @@ function parseList(value) {
 }
 
 export default function AlertPreferencesForm({ initialPreferences, categoryOptions = JOB_CATEGORIES }) {
+  const [dialog, ask] = useDialog();
   const [categories, setCategories] = useState(initialPreferences?.categories || []);
   const [experienceLevels, setExperienceLevels] = useState(
     initialPreferences?.experienceLevels || []
@@ -91,7 +93,7 @@ export default function AlertPreferencesForm({ initialPreferences, categoryOptio
   }
 
   async function disableAlerts() {
-    if (!window.confirm("Stop all email job alerts for this account?")) return;
+    if (!(await ask({ title: "Stop all email job alerts?", message: "You can turn them on again any time.", confirmLabel: "Stop alerts", tone: "danger" })).confirmed) return;
     setStatus("loading");
     const response = await fetch("/api/job-alerts", { method: "DELETE" });
     if (response.ok) {
@@ -278,6 +280,7 @@ export default function AlertPreferencesForm({ initialPreferences, categoryOptio
           button { width: 100%; }
         }
       `}</style>
+      {dialog}
     </form>
   );
 }

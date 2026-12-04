@@ -33,9 +33,13 @@ test("no queued job can be published without explicit source/editorial confirmat
   assert.match(api, /pending\.source !== "daraja"/);
   assert.match(reviewQueue, /checked=\{sourceReviewed\}/);
   assert.match(reviewQueue, /sourceReviewed: status === "PUBLISHED"/);
-  assert.match(tableActions, /confirmation !== "VERIFIED"/);
-  assert.match(tableActions, /sourceReviewed: true/);
+  // Shared dialog (no typed "VERIFIED"): every evidence check must be ticked.
+  assert.doesNotMatch(tableActions, /window\.(prompt|confirm)/);
+  assert.match(tableActions, /checks: SOURCE_CHECKS/);
+  assert.match(tableActions, /if \(!confirmed\) return;\s*body = \{\s*\.\.\.body,\s*sourceReviewed: true/);
+  assert.match(source("components/ui/useDialog.js"), /ticked\.every\(Boolean\)/);
   assert.match(jobsPage, /verifySource: true/);
+  assert.match(source("app/admin/jobs/[id]/page.js"), /verifySource: true/);
 });
 
 test("bulk publication is blocked server-side and omitted from admin job actions", () => {

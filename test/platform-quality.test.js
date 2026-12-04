@@ -246,7 +246,7 @@ test("homepage hero uses the Figma mint discover canvas rather than a photo back
   assert.match(tokens, /--color-primary-soft:/);
   assert.match(home, /background:\s*var\(--color-primary-soft\)/);
   assert.doesNotMatch(home, /#[0-9a-f]{6}/i, "homepage colours come from light/dark tokens");
-  assert.match(home, /Karibu! Find your next job\./);
+  assert.match(home, /Welcome! Find your next job\./);
   assert.doesNotMatch(home, /daraja-career-hero\.webp/);
   assert.doesNotMatch(home, /className="hero-visual"/);
 });

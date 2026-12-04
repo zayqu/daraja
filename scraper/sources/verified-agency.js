@@ -368,10 +368,9 @@ function relativeDeadline(value, now = new Date()) {
   if (!match) return null;
   const days = Number(match[1]);
   if (!Number.isFinite(days) || days < 0 || days > 120) return null;
-  const date = new Date(now);
-  date.setUTCDate(date.getUTCDate() + days);
-  date.setUTCHours(23, 59, 59, 0);
-  return date;
+  // End of that day in Tanzania (EAT, UTC+3): 20:59:59 UTC.
+  const local = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days, 20, 59, 59));
 }
 
 function locationFromPosting(posting) {
@@ -501,16 +500,37 @@ function sourceIdFromUrl(value) {
 function stripDateSuffix(value) {
   return cleanText(value)
     .replace(
-      new RegExp("\\s+(?:" + MONTHS + ")\\s+20\\d{2}$", "i"),
+      new RegExp("\\s+(?:" + MONTHS + ")(?:\\s+20\\d{2})?$", "i"),
       ""
     )
     .replace(/\s*\(\s*\d+\s+posts?\s*\)\s*$/i, "")
+    .replace(/[\s\u2013\u2014,:;|-]+$/, "")
     .trim();
+}
+
+// Listing titles sometimes repeat the employer ("Assistant at WFP November
+// 2026 at World Food Programme (WFP)") or cut it short ("Trident Retail
+// Operations Ltd at Trident Retail Operations L"). Keep the one full name.
+function cleanEmployerName(value) {
+  const parts = cleanText(value)
+    .split(/\s+at\s+/i)
+    .map((part) => stripDateSuffix(part))
+    .filter(Boolean);
+  if (parts.length <= 1) return parts[0] || "";
+  const key = (part) => normalizeIdentity(part).replace(/\s+/g, "");
+  let best = parts[0];
+  for (const part of parts) {
+    const a = key(part);
+    const b = key(best);
+    if (a !== b && (a.startsWith(b) || part.includes(`(${best})`))) best = part;
+  }
+  return best;
 }
 
 function cleanPositionTitle(value) {
   return stripDateSuffix(value)
     .replace(/\s+vacanc(?:y|ies)(?:\s+in\s+.+)?$/i, "")
+    .replace(/\s+jobs?\s+in\s+[A-Z][\w&,\s-]*$/, "")
     .replace(/\s+job$/i, "")
     .replace(/^\s*(?:job|vacancy)\s*[:-]\s*/i, "")
     .trim();
@@ -523,7 +543,7 @@ function splitTitleAndCompany(rawTitle, explicitCompany, source) {
   const atMatch = title.match(/^(.*?)\s+(?:job\s+)?at\s+(.+)$/i);
   if (atMatch) {
     const parsedTitle = cleanPositionTitle(atMatch[1]);
-    const parsedCompany = stripDateSuffix(atMatch[2]);
+    const parsedCompany = cleanEmployerName(atMatch[2]);
     if (parsedTitle) title = parsedTitle;
 
     const recruiter = normalizeIdentity(source.recruiterName || source.name);
@@ -536,7 +556,7 @@ function splitTitleAndCompany(rawTitle, explicitCompany, source) {
   }
 
   title = cleanPositionTitle(title);
-  company = stripDateSuffix(company);
+  company = cleanEmployerName(company);
   return { title, company };
 }
 
@@ -1098,4 +1118,5 @@ module.exports = {
   parseAgencyDetail,
   relativeDeadline,
   splitTitleAndCompany,
+  cleanEmployerName,
 };

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import useDialog from "@/components/ui/useDialog";
 import styles from "@/components/dashboard/dashboard.module.css";
 
 async function send(method, body) {
@@ -62,6 +63,7 @@ export function CategoryCreateForm() {
 
 // One row of the category list: rename, keywords, show/hide, order, delete.
 export function CategoryRow({ category, others, first, last }) {
+  const [dialog, ask] = useDialog();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
@@ -83,11 +85,15 @@ export function CategoryRow({ category, others, first, last }) {
   }
 
   async function remove() {
-    const target = window.prompt(
-      `Delete "${category.name}"? Type the category its ${category.total} job(s) should move to, or leave empty for the fallback category.\n\nOptions: ${others.join(", ")}`,
-      ""
-    );
-    if (target === null) return;
+    const answer = await ask({
+      title: `Delete "${category.name}"?`,
+      message: `Its ${category.total} job(s) move to the category you type, or to the fallback category if you leave it empty. Options: ${others.join(", ")}`,
+      reason: { label: "Move jobs to", placeholder: "Leave empty for the fallback category" },
+      confirmLabel: "Delete category",
+      tone: "danger",
+    });
+    if (!answer.confirmed) return;
+    const target = answer.reason;
     setBusy(true);
     const { ok, payload } = await send("DELETE", { id: category.id, moveTo: target.trim() || undefined });
     setBusy(false);
@@ -147,11 +153,13 @@ export function CategoryRow({ category, others, first, last }) {
         </form>
       ) : null}
       {error ? <p className={styles.errorText} role="alert">{error}</p> : null}
+      {dialog}
     </li>
   );
 }
 
 export function CategoryMoveForm({ fromOptions, toOptions }) {
+  const [dialog, ask] = useDialog();
   const router = useRouter();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -161,7 +169,7 @@ export function CategoryMoveForm({ fromOptions, toOptions }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!window.confirm(`Move every job in "${from}" to "${to}"?`)) return;
+    if (!(await ask({ title: `Move every job in "${from}" to "${to}"?`, confirmLabel: "Move jobs" })).confirmed) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -192,6 +200,7 @@ export function CategoryMoveForm({ fromOptions, toOptions }) {
           {busy ? "Moving…" : "Move jobs"}
         </button>
       </div>
+      {dialog}
     </form>
   );
 }

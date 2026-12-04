@@ -34,11 +34,11 @@ test("page content follows the language cookie, with {placeholders}", async () =
   assert.equal(translate("sw", "Closes in {n} days", { n: 3 }), "Inafungwa baada ya siku 3");
   assert.equal(translate("en", "{n} openings", { n: 2 }), "2 openings");
   assert.equal(translate("sw", "Not in the dictionary {n}", { n: 1 }), "Not in the dictionary 1");
-  assert.equal(translate("sw", "Karibu! Find your next job."), "Karibu! Pata kazi yako inayofuata.");
+  assert.equal(translate("sw", "Welcome! Find your next job."), "Karibu! Pata kazi yako inayofuata.");
 
   const home = read("app/page.js");
   assert.match(home, /const \{ t \} = await getServerT\(\)/);
-  assert.match(home, /t\("Karibu! Find your next job\."\)/);
+  assert.match(home, /t\("Welcome! Find your next job\."\)/);
   for (const file of ["app/jobs/JobsPageClient.js", "components/ui/JobCard.js", "components/SiteFooter.js", "components/JobAlerts.js", "components/auth/LoginForm.js", "components/auth/SignupForm.js"]) {
     assert.match(read(file), /const t = useT\(\)/, file);
   }

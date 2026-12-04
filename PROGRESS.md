@@ -33,7 +33,7 @@ Last updated: 4 December 2026
 
 ## Vacancy expiry without an official deadline (D-045) (3 December 2026)
 
-- Owner approved option B with safeguards. Rebased onto master after #258 was released.
+- Owner approved option B with safeguards. Rebased onto master after #258 was released. PR #259 now targets master; its diff is only the expiry change (30 files).
 - One owner: `lib/listing-expiry.js` (plain date logic, Tanzania time UTC+3). Expiry = end of the Tanzania day 14 days after the advert date, else the first discovery date; an official deadline always wins; extensions count 14 days from today and need fresh evidence.
 - Database (additive migration `20261203120000_job_listing_expiry`): `Job.deadlineWording`, `Job.listingStartedAt`, `Job.listingExpiresAt`, index `(active, listingExpiresAt)`, table `JobListingExtension` (who, from, to, evidence link, note). No existing row changes.
 - Publishing without a deadline (`/api/admin/jobs/[id]/moderate`): needs `sourceReviewed`, "advert gives no closing date" confirmation and the employer's own https advert (job-board hosts from the source catalogue, social media and shorteners refused; `*.go.tz` allowed). Adverts already older than 14 days are refused. Dates never reset on re-publish. Evidence stored in the audit log.

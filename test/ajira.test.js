@@ -48,7 +48,7 @@ test("collectAjiraJobs maps the rendered Advert Name into a valid job", async ()
   assert.equal(jobs[0].sourceId, "13755");
   assert.equal(jobs[0].title, "ARTISAN II (MINERAL LABORATORY)");
   assert.equal(jobs[0].company, "Geological Survey of Tanzania");
-  assert.equal(jobs[0].deadline.toISOString(), "2027-08-06T23:59:59.000Z");
+  assert.equal(jobs[0].deadline.toISOString(), "2027-08-06T20:59:59.000Z");
   assert.equal(jobs[0].sourceUrl, sourceUrl);
   assert.equal(
     jobs[0].companyLogo,

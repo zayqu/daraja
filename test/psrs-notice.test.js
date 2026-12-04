@@ -58,7 +58,7 @@ test("multi-position official document produces separately attributable review-o
   assert.doesNotMatch(result.roles[0].description, /Kukagua gari/);
   assert.match(result.roles[1].description, /Kukagua gari/);
   assert.doesNotMatch(result.roles[1].description, /Kuchapa barua/);
-  assert.equal(result.deadline.toISOString(), "2026-11-19T23:59:59.000Z");
+  assert.equal(result.deadline.toISOString(), "2026-11-19T20:59:59.000Z");
   assert.equal(result.applicationUrl, "https://portal.ajira.go.tz/");
   assert.equal(result.organizationMatches, true);
   assert.equal(result.documentFactsComplete, true);

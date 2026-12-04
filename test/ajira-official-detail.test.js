@@ -44,7 +44,7 @@ test("official vacancy parser extracts duties and qualifications with confirmed 
   assert.ok(detail);
   assert.equal(detail.title, row.title);
   assert.equal(detail.company, row.company);
-  assert.equal(detail.deadline.toISOString(), "2026-11-30T23:59:59.000Z");
+  assert.equal(detail.deadline.toISOString(), "2026-11-30T20:59:59.000Z");
   assert.match(detail.description, /Principal Responsibilities/);
   assert.match(detail.description, /Maintain records across council departments/);
   assert.match(detail.description, /diploma in records management/);
@@ -128,7 +128,7 @@ test("Kiswahili government notices use the same verified facts and deadline poli
     .replace("Remuneration", "Mshahara");
   const detail = parseOfficialAjiraDetail(swahili, row);
   assert.ok(detail);
-  assert.equal(detail.deadline.toISOString(), "2026-11-30T23:59:59.000Z");
+  assert.equal(detail.deadline.toISOString(), "2026-11-30T20:59:59.000Z");
   assert.match(detail.description, /Maintain records across council departments/);
   assert.match(detail.description, /diploma in records management/);
 });

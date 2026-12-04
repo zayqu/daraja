@@ -81,7 +81,7 @@ test("deadline helpers parse absolute and relative closing signals", () => {
     "Expiring in 8 Days",
     new Date("2026-10-01T08:00:00.000Z")
   );
-  assert.equal(value.toISOString(), "2026-10-09T23:59:59.000Z");
+  assert.equal(value.toISOString(), "2026-10-09T20:59:59.000Z");
 });
 
 test("closed vacancy pages are rejected even when Google still indexes them", () => {
@@ -237,7 +237,7 @@ test("eKazi-style official detail keeps current deadline and login application f
   );
   assert.equal(
     result.job.deadline.toISOString(),
-    "2026-10-21T23:59:59.000Z"
+    "2026-10-21T20:59:59.000Z"
   );
 });
 

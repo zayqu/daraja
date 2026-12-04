@@ -41,5 +41,5 @@ test("Open job, application and email-alert code require an open deadline or lis
   // Apply with Daraja CV is for employer-posted vacancies, which always have a deadline.
   assert.match(candidate, /deadline: \{ gte: new Date\(\) \}/);
   assert.match(detail, /openListingWhere\(new Date\(\)\)/);
-  assert.match(detail, /return isListingOpen\(job\) \? job : null;/);
+  assert.match(detail, /if \(!isListingOpen\(job\)\) return null;/);
 });

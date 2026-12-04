@@ -1119,4 +1119,5 @@ module.exports = {
   relativeDeadline,
   splitTitleAndCompany,
   cleanEmployerName,
+  cleanPositionTitle,
 };

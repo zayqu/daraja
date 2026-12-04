@@ -1525,3 +1525,9 @@ Every batch must record:
 - The first release attempt failed safely (nothing applied): Prisma's migration lock 72707369 was still held by an idle pooled connection left by the #258 release. With owner approval that one connection was ended and the release re-run. #262 leaked the lock again, so the cause is structural: `prisma migrate deploy` ran through Neon's PgBouncer pooler.
 - Fix (in #263): both migration steps now use Neon's direct endpoint (`-pooler` removed from the host; same database and credentials).
 - #260 replayed on master as #263 (#260 closed). Cleanup data is not applied: it needs a fresh dry run and owner approval of the exact count.
+
+### 4 December 2026: Phase 1.1 cleanup verification
+
+- Fresh read-only dry run on production: 45 name/title corrections (1 live), 8 manual, 164 deadline corrections (6 live). Live cases were checked against the adverts (docs/JOB-DATA-CLEANUP-DRY-RUN.md).
+- Applied with owner approval (audited, no deletion): "Sales & Reservation Officer" archived (advert closed 27 Nov); "Legal Officer" (SimplePay) returned to review (conflicting advert dates).
+- Cleanup tool: owner-approved overrides file (exclusions, official full names, verified records with explicit time and timezone) and a manual GitHub workflow (dry-run / apply with the approved count, direct database endpoint). Not applied yet: awaiting the owner's approval of the exact count from the workflow dry run.

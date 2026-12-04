@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { getActor, isAdmin, safeAuditMetadata } from "@/lib/employer-access";
 import { PUBLIC_JOBS_CACHE_TAG } from "@/lib/public-jobs";
 import { readProtectedJson } from "@/lib/request-security";
+import { hasInternalReviewText } from "@/lib/job-text";
 import listingExpiry from "@/lib/listing-expiry";
 import sourceSettingsModule from "@/scraper/lib/source-settings";
 
@@ -91,6 +92,9 @@ export async function PATCH(request, { params }) {
         deadlineWording: body.openUntilFilled === true ? OPEN_UNTIL_FILLED : null,
       };
       evidence = { evidenceUrl, publishedOn: body.publishedOn || null, listingExpiresAt: expiresAt.toISOString(), openUntilFilled: body.openUntilFilled === true };
+    }
+    if (hasInternalReviewText(pending.description)) {
+      return NextResponse.json({ error: "Replace the discovery note with the employer's job description before publishing." }, { status: 409 });
     }
     if (!pending.title?.trim() || !pending.company?.trim() ||
         !pending.description || pending.description.trim().length < 80) {

@@ -47,13 +47,13 @@ const MONTHS = new Map(
   ].flatMap((names, month) => names.map((name) => [name, month]))
 );
 
+// A closing day means the end of that day in Tanzania (EAT, UTC+3, no
+// daylight saving): 23:59:59 EAT = 20:59:59 UTC. Storing 23:59:59 UTC made
+// every scraped deadline show as the next day and stay listed 3 hours late.
 function utcEndOfDay(year, month, day) {
-  const date = new Date(Date.UTC(year, month, day, 23, 59, 59));
-  return date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month &&
-    date.getUTCDate() === day
-    ? date
-    : null;
+  const check = new Date(Date.UTC(year, month, day));
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month || check.getUTCDate() !== day) return null;
+  return new Date(Date.UTC(year, month, day, 20, 59, 59));
 }
 
 function parseDeadline(value) {
@@ -87,8 +87,15 @@ function parseDeadline(value) {
       ? null
       : utcEndOfDay(Number(named.year), month, Number(named.day));
   }
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  // A stated time is kept exactly. Without a stated zone it is Tanzania time
+  // (EAT, UTC+3), never the server's own zone.
+  let zoned = text.replace(/\bEAT\b|\bEast Africa(?:n)? Time\b/i, "GMT+0300");
+  if (!/(?:Z|[+-]\d{2}:?\d{2}|\bGMT\b|\bUTC\b)\s*$|GMT[+-]\d{4}/i.test(zoned)) {
+    zoned = /^\d{4}-\d{2}-\d{2}T/.test(zoned) ? `${zoned}+03:00` : `${zoned} GMT+0300`;
+  }
+  if (!/\b20\d{2}\b/.test(text)) return null;
+  const parsed = new Date(zoned);
+  return Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() < 2000 || parsed.getUTCFullYear() > 2100 ? null : parsed;
 }
 
 const NUMBER_WORDS = new Map([

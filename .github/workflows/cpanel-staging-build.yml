@@ -66,7 +66,10 @@ jobs:
 
       - name: Apply production migrations
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: npx prisma migrate deploy
+        # Migrate over Neon's direct endpoint, not the pooler: through PgBouncer
+        # Prisma's session advisory lock (72707369) is left held on a pooled
+        # backend and blocks the next release. Same database and credentials.
+        run: DATABASE_URL="${DATABASE_URL/-pooler./.}" npx prisma migrate deploy
 
       - name: Build production bundle
         run: npx next build --webpack

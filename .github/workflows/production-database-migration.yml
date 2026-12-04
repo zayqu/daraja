@@ -43,7 +43,8 @@ jobs:
           fi
 
       - name: Apply reviewed migrations
-        run: npx prisma migrate deploy
+        # Direct Neon endpoint, not the pooler (see cpanel-staging-build.yml).
+        run: DATABASE_URL="${DATABASE_URL/-pooler./.}" npx prisma migrate deploy
 
       - name: Verify production schema
         run: |

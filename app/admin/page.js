@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 const ACTION_LABELS = {
   JOB_PUBLISHED: "Published a job",
+  JOB_LISTING_EXTENDED: "Extended a listing (no official deadline)",
   JOB_REJECTED: "Rejected a job",
   JOB_ARCHIVED: "Archived a job",
   JOB_CREATED_BY_ADMIN: "Posted a job",

@@ -33,7 +33,16 @@ function statusWhere(status) {
 function jobActions(job) {
   const moderate = `/api/admin/jobs/${job.id}/moderate`;
   const actions = [];
-  if (job.moderationStatus !== "PUBLISHED" || !job.active) {
+  const listedWithoutDeadline = !job.deadline && job.listingExpiresAt && job.moderationStatus === "PUBLISHED";
+  if (listedWithoutDeadline) {
+    actions.push({
+      label: "Extend 14 days",
+      method: "POST",
+      url: `/api/admin/jobs/${job.id}/extend`,
+      extendListing: { until: formatDate(job.listingExpiresAt) },
+      tone: job.active ? undefined : "primary",
+    });
+  } else if (job.moderationStatus !== "PUBLISHED" || !job.active) {
     actions.push({
       label: "Review & publish",
       url: moderate,
@@ -111,6 +120,8 @@ export default async function AdminJobsPage({ searchParams }) {
         sourceUrl: true,
         applicationUrl: true,
         deadline: true,
+        deadlineWording: true,
+        listingExpiresAt: true,
         active: true,
         moderationStatus: true,
         adminEditedAt: true,
@@ -196,7 +207,18 @@ export default async function AdminJobsPage({ searchParams }) {
                       </td>
                       <td data-label="Category">{job.category}</td>
                       <td data-label="Source">{sourceName(job.source)}</td>
-                      <td data-label="Deadline">{formatDate(job.deadline)}</td>
+                      <td data-label="Deadline">
+                        {job.deadline ? (
+                          formatDate(job.deadline)
+                        ) : job.listingExpiresAt ? (
+                          <>
+                            {job.deadlineWording === "OPEN_UNTIL_FILLED" ? "Open until filled" : "Not specified"}
+                            <span className={styles.subtle}>Listed until {formatDate(job.listingExpiresAt)}</span>
+                          </>
+                        ) : (
+                          "Not specified"
+                        )}
+                      </td>
                       <td data-label="Status"><JobStatusBadge status={job.moderationStatus} active={job.active} /></td>
                       <td>
                         <AdminRowActions

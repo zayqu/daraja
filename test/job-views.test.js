@@ -19,10 +19,16 @@ test("job page views are counted per day without storing visitor data", () => {
   assert.doesNotMatch(migration, /DROP TABLE|DELETE FROM/);
 
   // Only published jobs, bots skipped, nothing about the visitor kept.
-  assert.match(route, /moderationStatus: "PUBLISHED"/);
+  assert.match(lib, /moderationStatus: "PUBLISHED"/);
   assert.match(route, /isLikelyBot/);
-  assert.doesNotMatch(route, /x-forwarded-for|cookies\(|ip/i);
+  assert.doesNotMatch(route, /x-forwarded-for|cookies\(|remote.?addr|\bip\b/i);
   assert.match(lib, /views: \{ increment: 1 \}/);
+  // Batch B: views are buffered, never a database query per page view.
+  assert.match(route, /queueJobView\(/);
+  assert.doesNotMatch(route, /prisma/);
+  assert.match(lib, /VIEW_FLUSH_MS = 15 \* 60 \* 1000/);
+  assert.match(lib, /update: \{ views: \{ increment: views \} \}/);
+  assert.match(lib, /for \(const \[key, views\] of batch\) pendingViews\.set/, "a failed flush keeps the counts");
 
   // Once per browser per job per day, and storage failures never block.
   assert.match(beacon, /localStorage\.getItem\(key\) === today/);

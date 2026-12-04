@@ -39,7 +39,9 @@ test("scraper workflow remains hourly, bounded and least privilege", () => {
   assert.match(scraperWorkflow, /cron:\s*"17 3-21\/3 \* \* \*"/);
   assert.match(scraperWorkflow, /timeout-minutes:\s*15/);
   assert.match(scraperWorkflow, /permissions:\s*\n\s+contents:\s*read/);
-  assert.match(scraperWorkflow, /run:\s*npm run scrape/);
+  assert.match(scraperWorkflow, /mkdir -p \.scraper-queue[^\n]*\n\s+npm run scrape/);
+  // The outage drill never writes: it points the run at an unreachable address.
+  assert.match(scraperWorkflow, /inputs\.simulate_database_outage && 'postgresql:\/\/simulated:outage@127\.0\.0\.1:9\/daraja' \|\| secrets\.DATABASE_URL/);
   assert.match(scraperWorkflow, /SCRAPER_HEALTH_REPORT:\s*scraper-health\.json/);
   assert.match(scraperWorkflow, /if:\s*always\(\)/);
   assert.match(scraperWorkflow, /uses:\s*actions\/upload-artifact@v4/);
@@ -72,4 +74,15 @@ test("cPanel stale-worker recovery scopes next-server processes to the Daraja ru
       deployScript.lastIndexOf("HEALTHCHECK_FAILED=0")
   );
   assert.doesNotMatch(deployScript, /pkill[^\n]+\[n\]ext-server/);
+});
+
+test("watchdog checks the app every 30 minutes without waking the database", () => {
+  const watchdog = readFileSync(join(__dirname, "..", ".github/workflows/production-watchdog.yml"), "utf8");
+  assert.match(watchdog, /cron: "7 \* \* \* \*"/);
+  assert.match(watchdog, /cron: "37 \* \* \* \*"/);
+  assert.match(watchdog, /\/api\/health\/release/);
+  const sites = watchdog.split("- name: Sites respond (no database query)")[1].split("- name:")[0];
+  assert.doesNotMatch(sites, /"\$AJIRA_ORIGIN\/"|career-guides/, "no database-backed page in the 30-minute check");
+  assert.match(watchdog, /Database-backed pages respond \(hourly\)\n\s+if: github\.event\.schedule != '37 \* \* \* \*'/);
+  assert.match(readFileSync(join(__dirname, "..", "lib/features.js"), "utf8"), /const TTL_MS = 10 \* 60_000;/);
 });

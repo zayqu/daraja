@@ -182,8 +182,8 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         />
       )}
 
-      {/* Monetag funds free vacancy posting, so it loads for every visitor (D-032). */}
-      {!sensitive && hasLoadedConsent && inPagePushZone && (
+      {/* Optional advertising requires affirmative consent. */}
+      {!sensitive && consent === "accepted" && inPagePushZone && (
         <Script
           id="monetag-in-page-push"
           strategy="afterInteractive"
@@ -193,7 +193,7 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         />
       )}
 
-      {!sensitive && hasLoadedConsent && vignetteZone && (
+      {!sensitive && consent === "accepted" && vignetteZone && (
         <Script
           id="monetag-vignette"
           strategy="afterInteractive"

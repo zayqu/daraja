@@ -1,5 +1,6 @@
 const { SCRAPER_USER_AGENT } = require("./runtime-config");
 const cheerio = require("cheerio");
+const { isIP } = require("node:net");
 
 const BLOCKED_MEDIA_PATTERNS =
   /(?:pixel|tracker|tracking|spacer|favicon|avatar|badge|sprite|emoji)/i;
@@ -33,11 +34,13 @@ function isPrivateIpv4(hostname) {
 function isSafePublicHttpUrl(value) {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/^www\./, "");
     return (
       ["http:", "https:"].includes(url.protocol) &&
       !url.username &&
       !url.password &&
+      (!url.port || url.port === (url.protocol === "https:" ? "443" : "80")) &&
+      !isIP(host) &&
       host &&
       host !== "localhost" &&
       !host.endsWith(".localhost") &&
@@ -355,6 +358,63 @@ function extractSourcePageMetadata(html, pageUrl) {
   };
 }
 
+const MAX_SOURCE_HTML_BYTES = 2 * 1024 * 1024;
+
+async function fetchBoundedSource(url, fetchFn, signal) {
+  let current = url;
+  for (let hop = 0; hop <= 3; hop++) {
+    if (!isSafePublicHttpUrl(current)) throw new Error("Unsafe source destination");
+    const response = await fetchFn(current, {
+      redirect: "manual",
+      headers: {
+        Accept: "text/html,application/xhtml+xml",
+        "User-Agent": SCRAPER_USER_AGENT,
+      },
+      signal,
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers?.get?.("location");
+      if (response.body?.cancel) await response.body.cancel().catch(() => {});
+      if (!location || hop === 3) throw new Error("Invalid source redirect");
+      current = new URL(location, current).toString();
+      continue;
+    }
+    if (response.url && !isSafePublicHttpUrl(response.url)) throw new Error("Unsafe final source URL");
+    return { response, url: response.url || current };
+  }
+  throw new Error("Source redirect limit exceeded");
+}
+
+async function readBoundedSourceHtml(response) {
+  if (Number(response.headers?.get?.("content-length")) > MAX_SOURCE_HTML_BYTES) {
+    if (response.body?.cancel) await response.body.cancel().catch(() => {});
+    throw new Error("Source response too large");
+  }
+  const reader = response.body?.getReader?.();
+  if (!reader) {
+    const text = await response.text();
+    if (Buffer.byteLength(text) > MAX_SOURCE_HTML_BYTES) throw new Error("Source response too large");
+    return text;
+  }
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_SOURCE_HTML_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw new Error("Source response too large");
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function fetchSourcePageMetadata(
   pageUrl,
   {
@@ -371,13 +431,7 @@ async function fetchSourcePageMetadata(
   }
 
   try {
-    const response = await fetchFn(pageUrl, {
-      headers: {
-        Accept: "text/html,application/xhtml+xml",
-        "User-Agent": SCRAPER_USER_AGENT,
-      },
-      signal,
-    });
+    const { response, url: finalUrl } = await fetchBoundedSource(pageUrl, fetchFn, signal);
     if (!response?.ok) {
       return {
         applicationUrl: null,
@@ -399,7 +453,7 @@ async function fetchSourcePageMetadata(
       };
     }
 
-    return extractSourcePageMetadata(await response.text(), pageUrl);
+    return extractSourcePageMetadata(await readBoundedSourceHtml(response), finalUrl);
   } catch {
     return {
       applicationUrl: null,
@@ -473,17 +527,9 @@ function renderedPage(result) {
 
 async function fetchPage(url, fetchFn, signal) {
   try {
-    const response = await fetchFn(url, {
-      redirect: "follow",
-      headers: {
-        Accept: "text/html,application/xhtml+xml",
-        "User-Agent": SCRAPER_USER_AGENT,
-      },
-      signal,
-    });
+    const { response, url: finalUrl } = await fetchBoundedSource(url, fetchFn, signal);
     if (!response?.ok) return { ok: false, html: "", url };
-    const finalUrl = isSafePublicHttpUrl(response.url) ? response.url : url;
-    return { ok: true, html: await response.text(), url: finalUrl };
+    return { ok: true, html: await readBoundedSourceHtml(response), url: finalUrl };
   } catch {
     return { ok: false, html: "", url };
   }

@@ -228,3 +228,40 @@ test("parallel source verification shares one browser and respects budget", asyn
   await renderer.close();
   assert.equal(closings, 1);
 });
+
+
+test("metadata fetch rejects unsafe redirect destinations before fetching", async () => {
+  let calls = 0;
+  const result = await fetchSourcePageMetadata(PAGE, {
+    fetchFn: async (_url, options) => {
+      calls++;
+      assert.equal(options.redirect, "manual");
+      return new Response(null, { status: 302, headers: { location: "http://localhost/" } });
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.applicationUrl, null);
+});
+
+test("metadata fetch follows bounded public redirects using final URL", async () => {
+  let calls = 0;
+  const result = await fetchSourcePageMetadata(PAGE, {
+    fetchFn: async () => {
+      calls++;
+      return calls === 1
+        ? new Response(null, { status: 302, headers: { location: "/new/jobs/1" } })
+        : new Response('<a href="apply">Apply now</a>', { headers: { "content-type": "text/html" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.applicationUrl, "https://careers.example.co.tz/new/jobs/apply");
+});
+
+test("metadata fetch rejects an oversized streamed response", async () => {
+  const result = await fetchSourcePageMetadata(PAGE, {
+    fetchFn: async () => new Response("x".repeat(2 * 1024 * 1024 + 1), {
+      headers: { "content-type": "text/html" },
+    }),
+  });
+  assert.deepEqual(result, { applicationUrl: null, companyLogo: null, representativeImage: null });
+});

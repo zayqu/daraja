@@ -35,32 +35,35 @@ export async function POST(request) {
   if (publish && (!data.deadline || data.deadline < now)) {
     return NextResponse.json({ error: "A valid future application deadline is required before publishing." }, { status: 400 });
   }
-  const job = await createJobWithPositionSlug(
-    prisma,
-    {
-      ...data,
-      sourceId: `admin-${randomUUID()}`,
-      source: "daraja",
-      language: "en",
-      sourceUrl: null,
-      moderationStatus: publish ? "PUBLISHED" : "PENDING_REVIEW",
-      moderationNote: publish ? "Posted by a Daraja administrator." : null,
-      moderatedById: publish ? actor.id : null,
-      moderatedAt: publish ? now : null,
-      submittedById: actor.id,
-      adminEditedAt: now,
-      active: publish && data.deadline.getTime() >= now.getTime(),
-    },
-    randomUUID()
-  );
-  await prisma.auditEvent.create({
-    data: {
-      actorUserId: actor.id,
-      action: "JOB_CREATED_BY_ADMIN",
-      entityType: "Job",
-      entityId: job.id,
-      metadata: safeAuditMetadata({ title: data.title, published: publish }),
-    },
+  const job = await prisma.$transaction(async (tx) => {
+    const job = await createJobWithPositionSlug(
+      tx,
+      {
+        ...data,
+        sourceId: `admin-${randomUUID()}`,
+        source: "daraja",
+        language: "en",
+        sourceUrl: null,
+        moderationStatus: publish ? "PUBLISHED" : "PENDING_REVIEW",
+        moderationNote: publish ? "Posted by a Daraja administrator." : null,
+        moderatedById: publish ? actor.id : null,
+        moderatedAt: publish ? now : null,
+        submittedById: actor.id,
+        adminEditedAt: now,
+        active: publish && data.deadline.getTime() >= now.getTime(),
+      },
+      randomUUID()
+    );
+    await tx.auditEvent.create({
+      data: {
+        actorUserId: actor.id,
+        action: "JOB_CREATED_BY_ADMIN",
+        entityType: "Job",
+        entityId: job.id,
+        metadata: safeAuditMetadata({ title: data.title, published: publish }),
+      },
+    });
+    return job;
   });
   revalidateTag(PUBLIC_JOBS_CACHE_TAG, "seconds");
   return NextResponse.json({ job: { id: job.id } }, { status: 201 });

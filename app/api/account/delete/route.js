@@ -26,6 +26,8 @@ export async function POST(request) {
 
   const { body, error } = await readProtectedJson(request, {
     scope: "account-deletion",
+    requireOrigin: true,
+    rateIdentity: userId,
     limit: 5,
     windowMs: 60 * 60 * 1000,
     maxBytes: 2_048,

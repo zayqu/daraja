@@ -14,7 +14,7 @@ test("candidate career tools are disabled unless explicitly enabled", () => {
 test("candidate identity always comes from the authenticated session", () => {
   const access = read("lib/candidate-access.js");
   assert.match(access, /const session = await auth\(\)/);
-  assert.match(access, /where: \{ id: session\.user\.id \}/);
+  assert.match(access, /where: \{ id: session\.user\.id, suspendedAt: null \}/);
   assert.doesNotMatch(read("app/api/candidate/profile/route.js"), /body\.userId/);
 });
 
@@ -66,7 +66,9 @@ test("candidate document download and delete remain owner-scoped", () => {
   assert.match(route, /Content-Disposition/);
   assert.match(route, /"Cache-Control": "private, no-store, max-age=0"/);
   assert.match(route, /protectMutation\(request/);
-  assert.match(route, /deleteCandidateDocument\(document\.url\)/);
+  assert.match(route, /stageCandidateDocumentDeletion\(document\.url\)/);
+  assert.match(route, /restoreStagedCandidateDocument\(stage\)/);
+  assert.match(route, /finalizeStagedCandidateDocumentDeletion\(stage\)/);
   assert.match(route, /candidateDocument\.deleteMany/);
   assert.doesNotMatch(route, /redirect\(document\.url/);
 });

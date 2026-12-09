@@ -1,9 +1,11 @@
 name: Job data cleanup (manual)
 
-# Manual only. "dry-run" reads production and prints every proposed change
-# (old -> new). "apply" writes only when `expect` equals the number of
-# corrections in the dry run the owner approved; each change is audited
-# (JOB_DATA_CORRECTED) and anything edited since the dry run is skipped.
+# Manual only.
+# dry-run  reads production and writes the full change-set report (record id,
+#          old -> new, rule/reason, evidence) plus its fingerprint.
+# apply    writes only the exact approved change set (fingerprint + count),
+#          in one transaction; any record changed since the dry run stops it.
+# rollback restores the original values of an applied change set (audited).
 on:
   workflow_dispatch:
     inputs:
@@ -15,8 +17,13 @@ on:
         options:
           - dry-run
           - apply
+          - rollback
       expect:
-        description: "apply only: the approved number of corrections"
+        description: "apply only: the approved number of field changes"
+        required: false
+        default: ""
+      approved:
+        description: "apply/rollback: the approved change-set fingerprint"
         required: false
         default: ""
 
@@ -44,17 +51,30 @@ jobs:
       - name: Dry run
         if: inputs.mode == 'dry-run'
         # Direct Neon endpoint, not the pooler (see cpanel-staging-build.yml).
-        run: DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --json cleanup-plan.json | tee cleanup-report.txt
+        run: DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --json cleanup-plan.json --report cleanup-report.md | tee cleanup-report.txt
       - name: Apply the approved count
         if: inputs.mode == 'apply'
         env:
           EXPECT: ${{ inputs.expect }}
+          APPROVED: ${{ inputs.approved }}
         run: |
-          if ! [[ "$EXPECT" =~ ^[0-9]+$ ]]; then
-            echo "::error::apply needs expect=<approved number of corrections>"
+          if ! [[ "$EXPECT" =~ ^[0-9]+$ ]] || ! [[ "$APPROVED" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "::error::apply needs expect=<approved count> and approved=<change-set fingerprint>"
             exit 1
           fi
-          DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --apply --expect="$EXPECT" --json cleanup-plan.json | tee cleanup-report.txt
+          set -o pipefail
+          DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --apply --expect="$EXPECT" --approved="$APPROVED" --json cleanup-plan.json --report cleanup-report.md | tee cleanup-report.txt
+      - name: Roll back an applied change set
+        if: inputs.mode == 'rollback'
+        env:
+          APPROVED: ${{ inputs.approved }}
+        run: |
+          if ! [[ "$APPROVED" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "::error::rollback needs approved=<change-set fingerprint>"
+            exit 1
+          fi
+          set -o pipefail
+          DATABASE_URL="${DATABASE_URL/-pooler./.}" node scripts/job-data-cleanup.js --rollback="$APPROVED" | tee cleanup-report.txt
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,6 +82,7 @@ jobs:
           name: job-data-cleanup-${{ inputs.mode }}-${{ github.run_number }}
           path: |
             cleanup-report.txt
+            cleanup-report.md
             cleanup-plan.json
           if-no-files-found: ignore
           retention-days: 30

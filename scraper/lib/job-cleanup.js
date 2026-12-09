@@ -123,7 +123,7 @@ function buildDeadlinePlan(jobs) {
   return jobs
     .map((job) => {
       const proposal = proposeDeadlineCorrection(job);
-      return proposal && { ...proposal, source: job.source, slug: job.slug, active: job.active, live: job.live, title: job.title };
+      return proposal && { ...proposal, source: job.source, slug: job.slug, active: job.active, live: job.live, title: job.title, sourceUrl: job.sourceUrl };
     })
     .filter(Boolean);
 }
@@ -134,7 +134,7 @@ function buildCleanupPlan(jobs) {
   for (const job of jobs) {
     const proposal = proposeCorrection(job);
     if (!proposal) continue;
-    if (proposal.kind === "auto") auto.push({ ...proposal, source: job.source, slug: job.slug, active: job.active });
+    if (proposal.kind === "auto") auto.push({ ...proposal, source: job.source, slug: job.slug, active: job.active, title: job.title, sourceUrl: job.sourceUrl });
     else manual.push({ ...proposal, source: job.source, slug: job.slug, active: job.active, title: job.title, company: job.company, sourceUrl: job.sourceUrl });
   }
   return { auto, manual };
@@ -224,19 +224,45 @@ function applyOverrides(plan, overrides, current = new Map()) {
   return { auto, manual };
 }
 
-// Applies the plan one job at a time: only title/company change, each with an
-// audit entry holding the before and after values. Re-running finds nothing.
-async function applyCleanupPlan(prisma, plan) {
-  let applied = 0;
+// The approved change set (owner rule, 4 Dec 2026): the owner approves the
+// exact list of record/field/old/new values, identified by this fingerprint,
+// not just a count. Apply recomputes the plan and refuses if it differs.
+function changeSetEntries(plan) {
+  const entries = [];
   for (const item of plan.auto) {
-    await prisma.$transaction(async (tx) => {
+    for (const field of Object.keys(item.change)) {
+      entries.push([item.id, field, item.before[field] ?? null, item.after[field] ?? null]);
+    }
+  }
+  return entries.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+}
+
+function changeSetFingerprint(plan) {
+  return require("node:crypto").createHash("sha256").update(JSON.stringify(changeSetEntries(plan))).digest("hex");
+}
+
+function currentValue(job, field) {
+  if (field === "deadline") return job.deadline ? new Date(job.deadline).toISOString() : null;
+  return job[field] ?? null;
+}
+
+// Applies the approved plan in ONE transaction: if any record or original
+// value changed since the dry run, nothing is written. Each change gets an
+// audit record holding before/after and the change-set fingerprint, which is
+// what rollbackCleanupRun() uses to restore the original values.
+async function applyCleanupPlan(prisma, plan, { fingerprint = changeSetFingerprint(plan) } = {}) {
+  return prisma.$transaction(async (tx) => {
+    for (const item of plan.auto) {
       const current = await tx.job.findUnique({ where: { id: item.id }, select: { title: true, company: true, deadline: true } });
-      if (!current) return;
-      // Skip anything changed since the dry run.
-      for (const [field, value] of Object.entries(item.before)) {
-        const now = field === "deadline" ? current.deadline?.toISOString() : current[field];
-        if (now !== value) return;
+      if (!current) throw new Error(`Refusing to apply: job ${item.id} no longer exists. Re-run the dry run.`);
+      for (const field of Object.keys(item.before)) {
+        if (currentValue(current, field) !== (item.before[field] ?? null)) {
+          throw new Error(`Refusing to apply: ${item.id} ${field} changed since the dry run. Re-run the dry run.`);
+        }
       }
+    }
+    let applied = 0;
+    for (const item of plan.auto) {
       await tx.job.update({ where: { id: item.id }, data: item.change, select: { id: true } });
       await tx.auditEvent.create({
         data: {
@@ -245,6 +271,7 @@ async function applyCleanupPlan(prisma, plan) {
           entityType: "Job",
           entityId: item.id,
           metadata: {
+            changeSet: fingerprint,
             rules: item.rules,
             before: item.before,
             after: item.after,
@@ -254,15 +281,49 @@ async function applyCleanupPlan(prisma, plan) {
         },
       });
       applied += 1;
-    });
-  }
-  return applied;
+    }
+    return applied;
+  }, { timeout: 120000, maxWait: 20000 });
+}
+
+// Rollback: restores the original values of one applied change set. A field
+// is restored only if it still holds the corrected value (a later edit wins
+// and is reported). Audited as JOB_DATA_CORRECTION_REVERTED.
+async function rollbackCleanupRun(prisma, fingerprint) {
+  if (!/^[a-f0-9]{64}$/.test(String(fingerprint))) throw new Error("Rollback needs the 64-character change-set fingerprint.");
+  const events = await prisma.auditEvent.findMany({
+    where: { action: "JOB_DATA_CORRECTED", metadata: { path: ["changeSet"], equals: fingerprint } },
+    select: { entityId: true, metadata: true },
+  });
+  const result = { restored: 0, skipped: [] };
+  await prisma.$transaction(async (tx) => {
+    for (const event of events) {
+      const { before = {}, after = {} } = event.metadata || {};
+      const current = await tx.job.findUnique({ where: { id: event.entityId }, select: { title: true, company: true, deadline: true } });
+      if (!current) { result.skipped.push(`${event.entityId}: job missing`); continue; }
+      const data = {};
+      for (const field of Object.keys(after)) {
+        if (currentValue(current, field) !== after[field]) { result.skipped.push(`${event.entityId} ${field}: edited after the cleanup`); continue; }
+        data[field] = field === "deadline" ? (before[field] ? new Date(before[field]) : null) : before[field];
+      }
+      if (!Object.keys(data).length) continue;
+      await tx.job.update({ where: { id: event.entityId }, data, select: { id: true } });
+      await tx.auditEvent.create({
+        data: { actorUserId: null, action: "JOB_DATA_CORRECTION_REVERTED", entityType: "Job", entityId: event.entityId, metadata: { changeSet: fingerprint, restored: data } },
+      });
+      result.restored += 1;
+    }
+  }, { timeout: 120000, maxWait: 20000 });
+  return result;
 }
 
 module.exports = {
   CLEANUP_SOURCES,
   applyCleanupPlan,
   applyOverrides,
+  changeSetEntries,
+  changeSetFingerprint,
+  rollbackCleanupRun,
   validateOverrides,
   buildCleanupPlan,
   buildDeadlinePlan,

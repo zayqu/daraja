@@ -6,7 +6,9 @@ import {
 } from "@/lib/candidate-access";
 import {
   CandidateDocumentStorageError,
-  deleteCandidateDocument,
+  stageCandidateDocumentDeletion,
+  restoreStagedCandidateDocument,
+  finalizeStagedCandidateDocumentDeletion,
   isPrivateCandidateDocumentLocator,
   readCandidateDocument,
   sanitizeCandidateDocumentName,
@@ -122,29 +124,26 @@ export async function DELETE(request, { params }) {
     return privateJson({ error: "Document not found" }, { status: 404 });
   }
 
-  if (isPrivateCandidateDocumentLocator(document.url)) {
-    try {
-      await deleteCandidateDocument(document.url);
-    } catch {
-      return privateJson(
-        { error: "Document could not be deleted." },
-        { status: 500 },
-      );
+  let stage;
+  try {
+    if (isPrivateCandidateDocumentLocator(document.url)) {
+      stage = await stageCandidateDocumentDeletion(document.url);
     }
+    const deleted = await prisma.candidateDocument.deleteMany({
+      where: { id: document.id, jobSeekerId: user.jobSeeker.id },
+    });
+    if (!deleted.count) {
+      await restoreStagedCandidateDocument(stage);
+      return privateJson({ error: "Document could not be deleted." }, { status: 409 });
+    }
+  } catch {
+    await restoreStagedCandidateDocument(stage).catch(() => {});
+    return privateJson({ error: "Document could not be deleted." }, { status: 500 });
   }
-
-  const deleted = await prisma.candidateDocument.deleteMany({
-    where: {
-      id: document.id,
-      jobSeekerId: user.jobSeeker.id,
-    },
-  });
-
-  if (!deleted.count) {
-    return privateJson(
-      { error: "Document could not be deleted." },
-      { status: 409 },
-    );
+  try {
+    await finalizeStagedCandidateDocumentDeletion(stage);
+  } catch {
+    return privateJson({ deleted: true, fileCleanupPending: true }, { status: 202 });
   }
 
   return new Response(null, {

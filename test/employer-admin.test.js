@@ -14,7 +14,7 @@ test("employer portal is disabled unless explicitly configured", () => {
 test("employer access is derived from the authenticated database user", () => {
   const access = read("lib/employer-access.js");
   assert.match(access, /const session = await auth\(\)/);
-  assert.match(access, /where: \{ id: session\.user\.id \}/);
+  assert.match(access, /where: \{ id: session\.user\.id, suspendedAt: null \}/);
   assert.match(access, /actor\.role === "ADMIN"/);
   assert.match(access, /actor\.employer\?\.id === employerId/);
 });

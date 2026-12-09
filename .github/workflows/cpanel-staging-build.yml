@@ -7,6 +7,12 @@ on:
   push:
     branches:
       - master
+    # A notes-only merge must not publish a release: the watchdog alarms when
+    # production is not on the latest published release (9 Dec 2026). Mixed
+    # code + notes merges still publish.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:

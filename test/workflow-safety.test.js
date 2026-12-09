@@ -96,3 +96,22 @@ test("job data cleanup is manual, least privilege and needs an approved count", 
   assert.match(cleanup, /\$\{DATABASE_URL\/-pooler\.\/\.\}/);
   assert.doesNotMatch(cleanup, /\bprisma\s+migrate\b/);
 });
+
+test("notes-only merges do not publish a release; code merges still do", () => {
+  const push = releaseWorkflow.slice(releaseWorkflow.indexOf("  push:"), releaseWorkflow.indexOf("  workflow_dispatch:"));
+  assert.match(push, /paths-ignore:\s*\n\s*- "\*\*\.md"\s*\n\s*- "docs\/\*\*"/);
+  assert.doesNotMatch(push, /\n\s+paths:/, "never a positive path filter: any code change must publish");
+  const pr = releaseWorkflow.slice(releaseWorkflow.indexOf("  pull_request:"), releaseWorkflow.indexOf("  push:"));
+  assert.doesNotMatch(pr, /paths/, "every pull request is still validated");
+});
+
+test("watchdog starts a skipped scraper run, only in collection hours and with least privilege", () => {
+  const watchdog = readFileSync(join(__dirname, "..", ".github", "workflows", "production-watchdog.yml"), "utf8");
+  assert.match(watchdog, /permissions:\s*\n\s*contents: read\s*\n(?:\s*#.*\n)*\s*actions: write/);
+  assert.doesNotMatch(watchdog, /contents: write|DATABASE_URL/);
+  const step = watchdog.slice(watchdog.indexOf("Start the scraper if"), watchdog.indexOf("Ajira runs the latest published release"));
+  assert.match(step, /if: always\(\)/);
+  assert.match(step, /10#\$hour < 3 \|\| 10#\$hour > 21/);
+  assert.match(step, /age > 200/);
+  assert.match(step, /gh workflow run job-source-scrapers\.yml --repo "\$GITHUB_REPOSITORY" --ref master/);
+});

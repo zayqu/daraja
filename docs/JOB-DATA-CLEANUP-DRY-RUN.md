@@ -102,3 +102,15 @@ Verified locally on an isolated PostgreSQL database with all 19 migrations:
 ### The overrides file is a controlled remediation artifact
 
 `data/job-cleanup-overrides.json` is a one-time remediation record for specific existing rows. Only the manual cleanup script reads it; the app, scrapers and publication rules never read it. Every entry names one record or one exact old value, has a reason, and, for records, an evidence link. After the approved cleanup is applied, its entries match nothing and become inactive (the run is idempotent); the file will then be emptied so it is not kept as a list of rules. Ongoing employer names, aliases and official domains belong in the employer directory planned in Phase 3, not in this file.
+
+## Applied, 9 December 2026
+
+- Owner approved the 9 December dry run: change set `e651b9aa2f28516cc9c5018b28a91feab831cb5e7d99f5e37436b8e49bd6a06a`, 154 records, 156 field changes, 1 live. The full report is the `cleanup-report.md` artifact of run #1 of "Job data cleanup (manual)".
+  - 107 date-only deadlines moved to 23:59:59 Tanzania time;
+  - MDH CEO: 16:00 Tanzania time on 7 Dec, as stated in the advert;
+  - 47 employer names (NCAA and CBE as full official names; MDH; World Vision Tanzania (WVT));
+  - 1 title.
+- Applied by run #2 (apply mode, master `ed23790`): "Applied 154 plan items (156 field changes)". Fingerprint matched, one transaction, each change audited as JOB_DATA_CORRECTED.
+- Run #3 (dry run afterwards): 420 jobs checked, 0 changes. 7 records still need a person and were not changed.
+- Rollback if ever needed: workflow mode `rollback` with the fingerprint above.
+- The overrides file is now empty (retired); the applied exceptions remain in the audit trail.

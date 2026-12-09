@@ -1533,3 +1533,10 @@ Every batch must record:
 - Cleanup tool: owner-approved overrides file (exclusions, official full names, verified records with explicit time and timezone) and a manual GitHub workflow (dry-run / apply with the approved count, direct database endpoint). Not applied yet: awaiting the owner's approval of the exact count from the workflow dry run.
 - #265 merged (5153ae0; tooling only, no data change; the merge triggered one routine scraper collection, which couldn't be cancelled by the assistant).
 - Follow-up: apply now needs the exact approved change set (SHA-256 fingerprint + count), checks every original value in one transaction (all or nothing), and a rollback mode restores originals from the audit trail. Full report artifact with ids, values, reasons and evidence. Verified end-to-end on an isolated local database.
+
+### 9 December 2026: Phase 1.1 cleanup applied
+
+- #267 merged (ed23790): exact change-set approval, all-or-nothing apply, audited rollback.
+- Owner-approved change set applied (154 records / 156 field changes, fingerprint e651b9aa…a06a); follow-up dry run: 0 changes. Overrides file retired.
+- Niajiri: not the employer per its own listing ("a smart talent and recruitment platform"); the advert serves Ennovate Ventures brands but no page names the hiring employer. "Content & Strategy Associate" to be returned to review (waiting for admin sign-in in the browser).
+- Phase 1.2 (backlog, 19 quarantined jobs) and 1.3 (queue, Neon baseline, cron) waiting for Neon/cPanel sign-in in the browser.

@@ -1540,3 +1540,25 @@ Every batch must record:
 - Owner-approved change set applied (154 records / 156 field changes, fingerprint e651b9aa…a06a); follow-up dry run: 0 changes. Overrides file retired.
 - Niajiri: not the employer per its own listing ("a smart talent and recruitment platform"); the advert serves Ennovate Ventures brands but no page names the hiring employer. "Content & Strategy Associate" to be returned to review (waiting for admin sign-in in the browser).
 - Phase 1.2 (backlog, 19 quarantined jobs) and 1.3 (queue, Neon baseline, cron) waiting for Neon/cPanel sign-in in the browser.
+
+### 9 December 2026: Phase 1.2 and 1.3 (owner-approved production actions, audited)
+
+Vacancy backlog:
+- 19 quarantined jobs (3 Dec): 6 already expired and not public; 13 open. Each open one was checked against its official advert.
+  - Published with descriptions rewritten from the official advert (JOB_PUBLISHED audit with evidence link): 7 World Vision Tanzania (FCI, closing 15 Dec), Ifakara Health Institute Assistant Nursing Officer (5 posts, 15 Dec), Innovex Senior Tax Consultant (12 Dec), and 2 roles at National Bank of Commerce (NBC) (16 Dec). Stored deadlines match the adverts.
+  - Archived: AngloGold Ashanti "Operator 1 – Equipment" (advert: position filled).
+  - Kept in review: Jume & Company "Operations Manager" (email only, no official advert found).
+- "Content & Strategy Associate" returned to review: the listing names Niajiri Platform, which describes itself as a recruitment platform; the advert serves Ennovate Ventures brands but no page names the hiring employer.
+
+Operations:
+- Release `abe8d11` deployed (no app change since 092ec2f; tooling/docs). Cron unchanged, both MZH lines present, sw.js inert, public pages 200, rollback copy present.
+- Watchdog had failed 25 times in a row because live (092ec2f) did not match the latest published release; cleared by the deploy. Lesson: every merge to master publishes a release, so docs/tooling merges also need a deploy (or the watchdog alarms).
+- Scheduled runs are throttled by GitHub: since 4 Dec the scraper ran 2-3 times a day instead of 7, at irregular times; the watchdog ran every few hours instead of every 30 minutes. Needs a fix (open).
+- Scraper run #1019 failed only because CRDB careers returned HTTP 503; other sources completed and 13 expired jobs were archived.
+- No database outage since 4 Dec, so the durable queue has not been exercised in production; persistence was shown by drill runs #1007/#1008. No stale migration lock after the direct-endpoint fix.
+- Server: load about 10-11, 66 GB memory available, /home 74% used. 58 old `runtime.failed.*` deploy folders remain (cleanup needs owner approval).
+
+Neon baseline (free plan, since 1 Dec): 29.51 CU-hours on 9 Dec 18:00 UTC. About 3.35 CU-hours a day both before (11.59 by 4 Dec 11:00) and after the Batch B deploy, so no measurable saving yet. Measurement plan: read the project usage at the same time each day for 7 days without manual SQL sessions, and compare with the scraper and watchdog run counts. At the current rate the month ends near 104 CU-hours; compare this with the free plan's monthly compute allowance shown in Neon billing.
+- Fix (owner-approved, 9 Dec): notes-only merges (`**.md`, `docs/**`) no longer publish a release, so the watchdog does not alarm for them. The watchdog now starts the scraper when GitHub skipped its scheduled run (no run in 200 minutes, 03:00-21:59 UTC only; least privilege `actions: write`). The watchdog's own runs are still subject to GitHub delays; a free external uptime check is the remaining option (needs an owner account, not done).
+- Deleted the 58 old `runtime.failed.*` deploy folders (owner-approved; nothing referenced them; live and rollback copies kept; health ok; /home 74% -> 73%).
+- Admin gap found: no "Return to review" action (only Edit / View / Reject). Planned for Batch E as an extension of the existing moderation action.

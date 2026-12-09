@@ -92,7 +92,7 @@ test("job data cleanup is manual, least privilege and needs an approved count", 
   assert.match(cleanup, /on:\s*\n\s*workflow_dispatch:/);
   assert.doesNotMatch(cleanup, /\n\s*(?:push|schedule|pull_request):/);
   assert.match(cleanup, /permissions:\s*\n\s*contents:\s*read/);
-  assert.match(cleanup, /--apply --expect="\$EXPECT"/);
+  assert.match(cleanup, /--apply --expect="\$EXPECT" --approved="\$APPROVED"/);
   assert.match(cleanup, /\$\{DATABASE_URL\/-pooler\.\/\.\}/);
   assert.doesNotMatch(cleanup, /\bprisma\s+migrate\b/);
 });

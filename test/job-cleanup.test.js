@@ -48,7 +48,7 @@ test("Corrections are idempotent", () => {
   assert.equal(companyFromArticleTitle("CRDB Bank Vacancies October 2026"), "CRDB Bank");
 });
 
-test("Applying touches only title/company, audits each change and skips records that changed", async () => {
+test("Applying touches only title/company and audits each change with the change-set fingerprint", async () => {
   const rows = {
     a: { title: "Legal Officer", company: "SimplePay Capital Limited November" },
     b: { title: "Driver", company: "Precision Air 20 Pilot" },
@@ -57,7 +57,6 @@ test("Applying touches only title/company, audits each change and skips records 
     { id: "a", source: "career-options-africa-tanzania", slug: "legal-officer", active: true, ...rows.a },
     { id: "b", source: "ajiraweb", slug: "driver", active: false, ...rows.b },
   ]);
-  rows.b = { title: "Driver", company: "Precision Air Limited" }; // edited since the dry run
   const updates = [];
   const audits = [];
   const tx = {
@@ -68,10 +67,62 @@ test("Applying touches only title/company, audits each change and skips records 
     auditEvent: { create: async ({ data }) => { audits.push(data); } },
   };
   const applied = await applyCleanupPlan({ $transaction: (fn) => fn(tx) }, plan);
-  assert.equal(applied, 1);
-  assert.deepEqual(updates, [{ id: "a", data: { company: "SimplePay Capital Limited" } }]);
+  assert.equal(applied, 2);
+  assert.deepEqual(updates[0], { id: "a", data: { company: "SimplePay Capital Limited" } });
   assert.equal(audits[0].action, "JOB_DATA_CORRECTED");
+  assert.match(audits[0].metadata.changeSet, /^[a-f0-9]{64}$/);
   assert.deepEqual(audits[0].metadata.before, { title: "Legal Officer", company: "SimplePay Capital Limited November" });
+});
+
+test("Apply writes nothing if any record changed since the approved dry run", async () => {
+  const rows = { a: { title: "Legal Officer", company: "SimplePay Capital Limited November" }, b: { title: "Driver", company: "Precision Air 20 Pilot" } };
+  const plan = buildCleanupPlan([
+    { id: "a", source: "career-options-africa-tanzania", ...rows.a },
+    { id: "b", source: "ajiraweb", ...rows.b },
+  ]);
+  rows.b = { title: "Driver", company: "Precision Air Limited" }; // edited since the dry run
+  const updates = [];
+  const tx = { job: { findUnique: async ({ where }) => rows[where.id], update: async (x) => { updates.push(x); } }, auditEvent: { create: async () => {} } };
+  await assert.rejects(applyCleanupPlan({ $transaction: (fn) => fn(tx) }, plan), /changed since the dry run/);
+  assert.equal(updates.length, 0);
+  delete rows.a;
+  await assert.rejects(applyCleanupPlan({ $transaction: (fn) => fn(tx) }, plan), /no longer exists/);
+});
+
+test("The fingerprint identifies the exact change set, not just its size", () => {
+  const { changeSetFingerprint } = require("../scraper/lib/job-cleanup.js");
+  const one = buildCleanupPlan([{ id: "a", source: "ajiraweb", title: "Pilot", company: "Precision Air 20 Pilot" }]);
+  const other = buildCleanupPlan([{ id: "b", source: "ajiraweb", title: "Pilot", company: "Precision Air 20 Pilot" }]);
+  const changed = buildCleanupPlan([{ id: "a", source: "ajiraweb", title: "Pilot", company: "Precision Air x3 Vacancies" }]);
+  assert.equal(changeSetFingerprint(one), changeSetFingerprint(buildCleanupPlan([{ id: "a", source: "ajiraweb", title: "Pilot", company: "Precision Air 20 Pilot" }])));
+  assert.notEqual(changeSetFingerprint(one), changeSetFingerprint(other));
+  assert.notEqual(changeSetFingerprint(one), changeSetFingerprint(changed));
+});
+
+test("Rollback restores original values only where the correction is still in place", async () => {
+  const { rollbackCleanupRun } = require("../scraper/lib/job-cleanup.js");
+  const fp = "a".repeat(64);
+  const rows = {
+    a: { title: "x", company: "SimplePay Capital Limited", deadline: null },
+    b: { title: "x", company: "Edited later", deadline: null },
+    c: { title: "x", company: "y", deadline: new Date("2026-12-04T20:59:59.000Z") },
+  };
+  const events = [
+    { entityId: "a", metadata: { changeSet: fp, before: { company: "SimplePay Capital Limited November" }, after: { company: "SimplePay Capital Limited" } } },
+    { entityId: "b", metadata: { changeSet: fp, before: { company: "Old" }, after: { company: "New" } } },
+    { entityId: "c", metadata: { changeSet: fp, before: { deadline: "2026-12-04T23:59:59.000Z" }, after: { deadline: "2026-12-04T20:59:59.000Z" } } },
+  ];
+  const updates = [];
+  const audits = [];
+  const tx = { job: { findUnique: async ({ where }) => rows[where.id], update: async ({ where, data }) => { updates.push({ id: where.id, data }); } }, auditEvent: { create: async ({ data }) => { audits.push(data); } } };
+  const prisma = { auditEvent: { findMany: async ({ where }) => (where.metadata.equals === fp ? events : []) }, $transaction: (fn) => fn(tx) };
+  const result = await rollbackCleanupRun(prisma, fp);
+  assert.equal(result.restored, 2);
+  assert.deepEqual(updates[0], { id: "a", data: { company: "SimplePay Capital Limited November" } });
+  assert.equal(updates[1].data.deadline.toISOString(), "2026-12-04T23:59:59.000Z");
+  assert.match(result.skipped[0], /^b company/);
+  assert.equal(audits[0].action, "JOB_DATA_CORRECTION_REVERTED");
+  await assert.rejects(rollbackCleanupRun(prisma, "bad"), /fingerprint/);
 });
 
 test("Date-only deadlines saved as 23:59:59 UTC move to 23:59:59 Tanzania time; stated times and admin edits stay", () => {
@@ -84,20 +135,16 @@ test("Date-only deadlines saved as 23:59:59 UTC move to 23:59:59 Tanzania time; 
   assert.equal(proposeDeadlineCorrection({ id: "d", deadline: new Date("2026-12-04T23:59:59.000Z"), adminEditedAt: new Date() }), null, "admin edit kept");
 });
 
-test("Applying a deadline correction skips a record whose deadline changed since the dry run", async () => {
+test("Applying a deadline correction writes the Tanzania end of day", async () => {
   const { applyCleanupPlan, buildDeadlinePlan } = require("../scraper/lib/job-cleanup.js");
-  const plan = { auto: buildDeadlinePlan([
-    { id: "a", source: "fursa-tanzania", deadline: new Date("2026-12-04T23:59:59.000Z") },
-    { id: "b", source: "fursa-tanzania", deadline: new Date("2026-12-07T23:59:59.000Z") },
-  ]) };
-  const rows = { a: { title: "x", company: "y", deadline: new Date("2026-12-04T23:59:59.000Z") }, b: { title: "x", company: "y", deadline: new Date("2026-12-09T20:59:59.000Z") } };
+  const plan = { auto: buildDeadlinePlan([{ id: "a", source: "fursa-tanzania", deadline: new Date("2026-12-04T23:59:59.000Z") }]) };
+  const rows = { a: { title: "x", company: "y", deadline: new Date("2026-12-04T23:59:59.000Z") } };
   const updates = [];
   const tx = {
     job: { findUnique: async ({ where }) => rows[where.id], update: async ({ where, data }) => { updates.push({ id: where.id, data }); } },
     auditEvent: { create: async () => {} },
   };
   assert.equal(await applyCleanupPlan({ $transaction: (fn) => fn(tx) }, plan), 1);
-  assert.equal(updates[0].id, "a");
   assert.equal(updates[0].data.deadline.toISOString(), "2026-12-04T20:59:59.000Z");
 });
 

@@ -160,7 +160,7 @@ test("administrators see the vacancy review queue", async () => {
     path.join(__dirname, "..", "components", "AdminJobReviewQueue.js"),
     "utf8"
   );
-  assert.match(page, /moderationStatus: "PENDING_REVIEW"/);
+  assert.match(page, /where: reviewQueueWhere\(\)/);
   assert.match(page, /<AdminJobReviewQueue/);
   assert.match(queue, /\/api\/admin\/jobs\/\$\{job\.id\}\/moderate/);
   assert.match(queue, /!reason\.trim\(\)/);
@@ -252,4 +252,106 @@ test("a vacancy an administrator edited is never overwritten by a scrape", async
   const summary = await saveJobs(prisma, [{ ...vacancy, title: "Employer" }], "ajiraweb");
   assert.equal(prisma.updates.length, 0);
   assert.equal(summary.updated, 1);
+});
+
+// Automatic publication hotfix (10 Dec 2026, D-046).
+const { prepareVerifiedVacancies } = require("../scraper/lib/verified-publication");
+const { configurePolicy } = require("../scraper/lib/job-policy");
+
+const verifiedCandidate = {
+  sourceId: "officer-7",
+  title: "Credit Officer",
+  company: "Example Bank Tanzania",
+  location: "Dar es Salaam",
+  description: "Job Purpose\nAssess credit requests for small businesses and prepare recommendations.\nResponsibilities\nReview applications and monitor repayments across the branch portfolio.",
+  deadline: new Date("2099-07-31T20:59:59.000Z"),
+  sourceUrl: "https://careers.example.co.tz/jobs/7",
+  applicationUrl: "https://careers.example.co.tz/apply/7",
+  originalEvidence: { verified: true, deadlineVerified: true, originalUrl: "https://careers.example.co.tz/jobs/7" },
+  active: true,
+};
+
+function withSources(sources, fn) {
+  configurePolicy({ sources });
+  return Promise.resolve(fn()).finally(() =>
+    configurePolicy({ sources: require("../scraper/lib/source-settings").getSourceCatalog() }));
+}
+
+test("a verified vacancy from a source approved for automatic publication is published", () =>
+  withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: true } }], async () => {
+    const prisma = fakePrisma();
+    const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
+    await saveJobs(prisma, jobs, "bank-careers");
+    assert.equal(prisma.creates[0].data.moderationStatus, "PUBLISHED");
+    assert.equal(prisma.creates[0].data.moderationNote, null);
+  }));
+
+test("the same vacancy from a source without automatic publication goes to review with the reason", () =>
+  withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: false } }], async () => {
+    const prisma = fakePrisma();
+    const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
+    await saveJobs(prisma, jobs, "bank-careers");
+    assert.equal(prisma.creates[0].data.moderationStatus, "PENDING_REVIEW");
+    assert.match(prisma.creates[0].data.moderationNote, /not been approved for automatic publication/);
+  }));
+
+test("discovery leads, missing deadlines and expired vacancies stay in review even when the source auto-publishes", () =>
+  withSources([{ id: "board", adapter: "discovery-feed", publishPolicy: { autoPublish: true } }], async () => {
+    for (const [candidate, reason] of [
+      [{ ...verifiedCandidate, reviewReasons: ["secondary discovery lead; original employer notice and editorial content require administrator verification"] }, /secondary discovery lead/],
+      [{ ...verifiedCandidate, deadline: null }, /no valid closing date/],
+      [{ ...verifiedCandidate, deadline: new Date("2020-01-01T20:59:59Z") }, /closing date has passed/],
+      [{ ...verifiedCandidate, originalEvidence: { verified: false } }, /not been verified at the original source/],
+    ]) {
+      const prisma = fakePrisma();
+      const { jobs } = prepareVerifiedVacancies([candidate]);
+      await saveJobs(prisma, jobs, "board");
+      assert.equal(prisma.creates[0].data.moderationStatus, "PENDING_REVIEW");
+      assert.match(prisma.creates[0].data.moderationNote, reason);
+    }
+  }));
+
+test("a previously held automatic vacancy is published when re-collected and now eligible", () =>
+  withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: true } }], async () => {
+    const prisma = fakePrisma({ existing: { id: "j1", source: "bank-careers", moderationStatus: "PENDING_REVIEW", moderatedById: null, moderatedAt: null, moderationNote: "Needs review: editorial draft requires human fact-checking and originality approval before publication." } });
+    const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
+    await saveJobs(prisma, jobs, "bank-careers");
+    assert.equal(prisma.updates[0].data.moderationStatus, "PUBLISHED");
+  }));
+
+test("a vacancy a person returned to review is not re-published by a later scrape", () =>
+  withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: true } }], async () => {
+    const prisma = fakePrisma({ existing: { id: "j2", source: "bank-careers", moderationStatus: "PENDING_REVIEW", moderatedById: null, moderatedAt: new Date("2026-12-09T10:00:00Z"), moderationNote: "RETURNED TO REVIEW (owner approval)" } });
+    const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
+    await saveJobs(prisma, jobs, "bank-careers");
+    assert.equal(prisma.updates[0].data.moderationStatus, undefined);
+    assert.equal(prisma.updates[0].data.moderationNote, undefined);
+  }));
+
+test("a held vacancy's review note is refreshed when its reasons change", () =>
+  withSources([{ id: "board", adapter: "discovery-feed", publishPolicy: { autoPublish: true } }], async () => {
+    const prisma = fakePrisma({ existing: { id: "j3", source: "board", moderationStatus: "PENDING_REVIEW", moderatedById: null, moderatedAt: null, moderationNote: "Needs review: source has not been approved for automatic publication." } });
+    const { jobs } = prepareVerifiedVacancies([{ ...verifiedCandidate, deadline: null }]);
+    await saveJobs(prisma, jobs, "board");
+    assert.equal(prisma.updates[0].data.moderationStatus, undefined);
+    assert.match(prisma.updates[0].data.moderationNote, /no valid closing date/);
+    assert.doesNotMatch(prisma.updates[0].data.moderationNote, /not been approved/);
+  }));
+
+test("a published vacancy from a more authoritative source is not duplicated by an auto-published copy", () =>
+  withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: true } }, { id: "ajira", adapter: "ajira", publishPolicy: { autoPublish: true } }], async () => {
+    const prisma = fakePrisma({ duplicates: [{ id: "gov", source: "ajira", moderationStatus: "PUBLISHED" }] });
+    const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
+    const summary = await saveJobs(prisma, jobs, "bank-careers");
+    assert.equal(prisma.creates.length, 0);
+    assert.equal(summary.crossSourceDuplicates, 1);
+  }));
+
+test("the admin review queue leaves out vacancies whose official deadline has passed", async () => {
+  const queue = await readFile(path.join(__dirname, "..", "lib", "admin-queue.js"), "utf8");
+  assert.match(queue, /moderationStatus: "PENDING_REVIEW",\s*OR: \[\{ deadline: null \}, \{ deadline: \{ gte: now \} \}\]/);
+  assert.match(queue, /moderationStatus: "PENDING_REVIEW", deadline: \{ lt: now \}/);
+  const jobsPage = await readFile(path.join(__dirname, "..", "app", "admin", "jobs", "page.js"), "utf8");
+  assert.match(jobsPage, /if \(status === "PENDING_REVIEW"\) return reviewQueueWhere\(\)/);
+  assert.match(jobsPage, /if \(status === "closed"\) return closedJobsWhere\(\)/);
 });

@@ -114,7 +114,7 @@ test("only verified employers' vacancies can be published", async () => {
 
 test("admin panel shows employer verification, review queue and all jobs", async () => {
   const overview = await read("app/admin/page.js");
-  assert.match(overview, /moderationStatus: "PENDING_REVIEW"/);
+  assert.match(overview, /where: reviewQueueWhere\(\)/);
   assert.match(overview, /<AdminJobReviewQueue/);
   const employers = await read("app/admin/employers/page.js");
   assert.match(employers, /verificationStatus/);

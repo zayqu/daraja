@@ -3,12 +3,14 @@ name: Production watchdog
 # Independent check that production keeps running what GitHub published.
 # GitHub emails the repository owner when a scheduled run fails, so a stopped
 # cPanel deployer, a removed cron job, a missing ads.txt or a site outage is
-# noticed within about 30 minutes instead of days (database within an hour).
+# noticed within about 30 minutes instead of days (database within 3 hours).
 
 on:
   # App availability every 30 minutes with pages that do not query the
-  # database; the database-backed home page once an hour (Batch B: each
-  # database query can wake the free Neon compute for 5 minutes).
+  # database. Database-backed pages only every 3 hours, on the :37 run of
+  # hours 00, 03 ... 21 UTC: 20 minutes after the scraper's scheduled :17
+  # start, so the check usually lands while Neon is already awake (Board,
+  # 10 Dec 2026: every request can keep the free compute awake 5 minutes).
   schedule:
     - cron: "7 * * * *"
     - cron: "37 * * * *"
@@ -68,6 +70,18 @@ jobs:
             exit 1
           fi
 
+      - name: Decide whether the database-backed checks are due
+        id: due
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          hour=$(date -u +%H)
+          due=false
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then due=true; fi
+          if [[ "${SCHEDULE:-}" == "37 * * * *" ]] && (( 10#$hour % 3 == 0 )); then due=true; fi
+          echo "database=$due" >> "$GITHUB_OUTPUT"
+          echo "Database-backed checks due: $due"
+
       - name: Sites respond (no database query)
         run: |
           set -euo pipefail
@@ -75,18 +89,23 @@ jobs:
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$MAIN_ORIGIN/"
 
       # Rendered pages read site settings and jobs from the database.
-      - name: Database-backed pages respond (hourly)
-        if: github.event.schedule != '37 * * * *'
+      - name: Database-backed pages respond (every 3 hours)
+        if: steps.due.outputs.database == 'true'
         run: |
           set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$AJIRA_ORIGIN/"
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 -o /dev/null "$AJIRA_ORIGIN/career-guides"
 
-      - name: AdSense authorisation stays in place
-        if: github.event.schedule != '37 * * * *'
+      - name: AdSense publisher line stays in ads.txt
         run: |
           set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$MAIN_ORIGIN/ads.txt" | grep -Fq "google.com, $ADSENSE_PUBLISHER, DIRECT" \
             || { echo "::error::daraja.co.tz/ads.txt is missing the AdSense publisher line."; exit 1; }
+
+      # career-guides is rendered from the database, so it shares the 3-hour slot.
+      - name: AdSense meta tag stays on Ajira (every 3 hours)
+        if: steps.due.outputs.database == 'true'
+        run: |
+          set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$AJIRA_ORIGIN/career-guides" | grep -Fq 'name="google-adsense-account"' \
             || { echo "::error::Ajira no longer serves the google-adsense-account meta tag."; exit 1; }

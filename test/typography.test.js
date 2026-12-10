@@ -35,9 +35,9 @@ test("Daraja uses the shared Inter + Plus Jakarta Sans typography stack across t
 
   assert.match(
     tokens,
-    /--font-daraja:\s*var\(--font-inter\), Arial, Helvetica, sans-serif;/,
+    /--font-daraja:\s*var\(--font-inter, Arial\), Helvetica, sans-serif;/,
   );
-  assert.match(tokens, /--font-display:\s*var\(--font-jakarta\), var\(--font-daraja\);/);
+  assert.match(tokens, /--font-display:\s*var\(--font-jakarta, var\(--font-daraja\)\);/);
   assert.match(globals, /@theme inline\s*\{[\s\S]*--font-sans:\s*var\(--font-daraja\)/);
   assert.match(globals, /html\s*\{[\s\S]*font-family:\s*var\(--font-daraja\)/);
   assert.match(globals, /body\s*\{[\s\S]*font-family:\s*var\(--font-daraja\)/);
@@ -45,10 +45,10 @@ test("Daraja uses the shared Inter + Plus Jakarta Sans typography stack across t
   assert.match(globals, /h1,[\s\S]*h6 \{[\s\S]*font-family:\s*var\(--font-display\)/);
 
   assert.match(layout, /import \{ Inter, Plus_Jakarta_Sans \} from "next\/font\/google"/);
-  assert.match(layout, /variable: "--font-inter"/);
-  assert.match(layout, /variable: "--font-jakarta"/);
-  assert.match(layout, /rootFontClass = `\$\{inter\.variable\} \$\{jakarta\.variable\}`/);
-  assert.match(layout, /<html[^>]+className=\{rootFontClass\}/);
+  assert.match(layout, /"--font-inter": inter\.style\.fontFamily/);
+  assert.match(layout, /"--font-jakarta": jakarta\.style\.fontFamily/);
+  assert.match(layout, /<html[^>]+style=\{rootFontStyle\}/);
+  assert.doesNotMatch(layout, /inter\.variable|jakarta\.variable/);
   assert.doesNotMatch(layout, /Poppins|Nunito/);
 
   const decisions = await readFile(

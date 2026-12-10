@@ -42,14 +42,12 @@ function monetagZones() {
 // Two families, loaded once (D-025): Inter for text, Plus Jakarta Sans for
 // headings. Pages use the --font-daraja / --font-display tokens, never a font name.
 const inter = Inter({
-  variable: "--font-inter",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   display: "swap",
 });
 
 const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
   subsets: ["latin"],
   weight: ["600", "700", "800"],
   display: "swap",
@@ -109,11 +107,14 @@ export default async function RootLayout({ children }) {
   const userName = session?.user ? session.user.name || session.user.email?.split("@")[0] || "" : null;
   // Admins see how many reviews are waiting on their phone dock tabs.
   const dockCounts = userRole === "ADMIN" ? await getAdminQueueCounts().catch(() => null) : null;
-  const rootFontClass = `${inter.variable} ${jakarta.variable}`;
+  const rootFontStyle = {
+    "--font-inter": inter.style.fontFamily,
+    "--font-jakarta": jakarta.style.fontFamily,
+  };
   const locale = normalizeLocale((await cookies()).get(LOCALE_COOKIE)?.value);
 
   return (
-    <html lang={locale} className={rootFontClass} suppressHydrationWarning>
+    <html lang={locale} style={rootFontStyle} suppressHydrationWarning>
       <head>
         <meta name="google-adsense-account" content={ADSENSE_CLIENT} />
         <meta name="monetag" content="24ec21c9a26eaee13c92a0b60e24c6c8" />

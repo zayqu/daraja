@@ -52,7 +52,12 @@ Recommendation: keep Neon free with these changes and the watchdog change; revis
 | Scraper | 7 scheduled runs of 4-5 minutes, plus one per merge to master | About 10 minutes awake per run, about 1.2 hours a day | Unchanged (see below) |
 | Settings, sessions, public pages | Settings reload every 10 minutes; logged-in sessions are checked in the database; job lists, job pages and home statistics cached 5 minutes | Follows real traffic | Unchanged: these serve real users and already use the existing caches |
 
-**Scraper 7 or 5 runs.** Not justified by the measurements: two fewer runs save about 20 minutes awake a day (about 2.5 CU-hours a month) and delay new vacancies by up to 6 hours. Keep 7. Revisit only if the month still projects over 90 after the changes above have run for a week.
+**Scraper runs (Board decision, 10 December 2026).** Normal collection is now 3 runs a day at 06:30, 12:30 and 19:30 Tanzania time (`job-source-scrapers.yml`, cron `30 3,9,16 * * *`). These are initial defaults, not fixed business rules. The measured saving from fewer runs is small (each run keeps the database awake about 10 minutes), so the reduction alone does not solve the allowance problem; it is measured together with the other changes.
+
+- Run titles show why a run happened: `schedule`, `push`, `manual` or `catch-up`.
+- One run at a time: a run that starts while another is running waits (`cancel-in-progress: false`); at most one waits.
+- The watchdog's catch-up (`scripts/scraper-catch-up.js`, no database access) starts **one** run for a collection time when no scraper run started within 45 minutes of it. A missed time is not caught up after the next time has passed, so missed runs never pile up. The times come from the repository variable `SCRAPER_RUN_TIMES` (default `06:30,12:30,19:30`, at most 3 a day; anything else falls back to the default). Keep it on the same times as the cron.
+- Manual runs (Run workflow) and the database-outage queue are unchanged.
 
 **Alerts (80 / 90 CU-hours).** `.github/workflows/neon-usage.yml` runs daily at 04:23 UTC (07:23 Tanzania). It reads `compute_time_seconds` from the Neon project API (works on the free plan; the consumption-history API does not) and fails, so GitHub emails the owner, when use reaches 80 (ALERT), 90 (URGENT) or is on course to pass 100. It does not connect to the database. To switch it on, the owner creates a Neon API key (Neon console > Account settings > API keys; free) and adds it as the repository secret `NEON_API_KEY`, and adds the repository variable `NEON_PROJECT_ID` = the project id shown in the Neon console. Until then the workflow only prints that it is skipped.
 

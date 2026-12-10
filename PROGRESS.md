@@ -1666,3 +1666,13 @@ Phase 3.2 (in review): source-specific collection rules moved from code into cat
 New: `deniedStatuses` per source (ReliefWeb 406, Fursa and AjiraWeb 415). A refusal keeps the last known vacancies and warns instead of failing the whole run. Admins cannot set these from `/admin/sources`. Left as they are: the audited one-off cleanup tool and the Ajira quick guide, which checks the government host, not a source ID.
 
 Additional Board requirements (10 Dec) mapped to Phase 3: discovery and verification notes kept out of descriptions, automatic search for the employer's own advert, reconsidering existing leads (3.5); informal application channels with proportionate checks (3.5b); coverage of every work level (3.4); adaptive scheduling within 3 runs a day (3.7). Future opportunity types stay documented under D-047 only.
+
+### 10 December 2026: Phase 3.2 released; Phase 3.3 slice 1
+
+Phase 3.2 (#280, `26649e5`), owner-approved. CI was green before merging. Deploy checks:
+- live `26649e5`; pages 200; crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; cPanel monitor ok;
+- apply links redirect to CRDB sign-in pages.
+
+The post-merge scraper run (#1035) succeeded. ReliefWeb's 406 was handled from its catalogue setting ("ReliefWeb Tanzania denied this run (HTTP 406); existing jobs preserved"). Fursa 30, AjiraWeb 12, CRDB 9, Ajira 13. Vacancy expiry is unaffected by source failures: the global lifecycle step (`archiveExpiredJobs`) runs before any source is collected and covers every source.
+
+Phase 3.3 slice 1 (in review): `scraper/sources/platforms/smartrecruiters.js` is one reader for any employer on SmartRecruiters, configured by the source's `platform` settings (company, country, default employer name, ID prefix). It has a detector that proposes the adapter for a pasted SmartRecruiters URL. Standard Bank now runs on it with the same vacancy IDs; `standardbank.js` is a thin wrapper for existing imports. Admin selection of platform adapters comes in a later slice, with the admin form.

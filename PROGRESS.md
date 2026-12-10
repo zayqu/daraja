@@ -1,6 +1,6 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 4 December 2026
+Last updated: 10 December 2026
 
 ## Release #258 deployed (4 December 2026)
 
@@ -1578,3 +1578,45 @@ Phase 2 result: `docs/HARDCODING-REGISTER.md` (27 verified findings, classified 
 Operations follow-ups:
 - Neon allowance verified in the Neon billing page and docs: Free plan includes 100 compute-hours per project per month; at the limit the compute is suspended until the next billing period and connections fail (neon.com/docs/introduction/plans). Compute is fixed at 0.25 CU, so 3.3 CU-hours a day is about 13 hours awake a day. Usage 32.19 on 10 Dec; projection 100-104 for December: no buffer. Escalated to the owner. Options, none applied: (1) reduce database wake-ups (watchdog database check every 3 hours instead of hourly; scraper 5 runs a day instead of 7; note the new watchdog catch-up restores up to 7 runs and adds usage); (2) a usage alert at 80 compute-hours; (3) Launch plan at $0.106 per CU-hour (about $11 for 100 CU-hours; paid, needs approval). Seven-day measurement continues.
 - cPanel cron as a scheduler (evaluated, not implemented): server cron runs to the minute and costs nothing. (a) Health check from cron: `curl` the release and pages and email the owner through cPanel mail on failure; needs no credential; one new crontab line added by single-line edit (never replacing the crontab, MZH lines untouched). Recommended if the Board wants reliable monitoring. (b) Starting GitHub scraper runs from cron needs a GitHub token stored on the shared host (fine-grained, actions:write on this repository only, file mode 600); adds a credential to rotate; not recommended unless (a) and the catch-up prove insufficient.
+
+### 10 December 2026: Phase 2 hotfix release, Neon protection and three-run schedule
+
+Board decision of 10 Dec. Each code change was merged and verified separately, against the current master.
+
+Releases (canonical cPanel deploy, each followed by the post-deploy checks):
+
+| PR | Commit | What | Production check |
+|---|---|---|---|
+| #272 | `d0a7912` | Automatic publication follows the source setting again (D-046); stale review reasons refreshed; expired pending vacancies leave the review queue | Live `d0a7912`; pages 200; crontab unchanged; `sw.js` 0 `importScripts`; `runtime.previous` kept |
+| #273 | `316dae2` | Visitor counter batched (one database visit at most every 15 minutes per process); watchdog database checks every 3 hours; daily Neon usage check | Live `316dae2`; same checks; `/api/visitors` answers from the buffer |
+| #274 | `365deac` | Normal collection 3 runs a day (06:30, 12:30, 19:30 Tanzania); one catch-up per missed time; one run at a time; run titles show the reason | Live `365deac` (no app change); run title "Daraja Job Scrapers (push)" confirmed |
+| #271 | `d42a172` | Phase 2 hardcoding register (docs only; no release) | All 27 findings kept |
+
+Automatic publication, verified on the first scraper run with the hotfix (run #1030, 10 Dec 12:43 UTC) and in the database:
+- Published automatically: 0. No collected vacancy was eligible this run; the safeguards held each one for a recorded reason.
+- 37 scraper-held records were written with their current review reason (10 new Fursa leads, 27 existing records). The 5 CRDB vacancies that showed the stale "secondary discovery lead" note now show their real reason: the editorial draft keeps too much of the original wording (originality review). The Ajira and AjiraWeb vacancies show "not verified at the original source".
+- Fursa: 10 new and 17 updated discovery leads, all held; 3 identified as duplicates of more authoritative listings. 0 blocked by fee, scam or block rules this run.
+- Administrator decisions: 0 human-moderated records changed (8 Fursa and 2 Career Options records held by a person stay held).
+- Active review queue: 296 (admin dashboard and database agree). Expired pending vacancies excluded from active review: 236 (Fursa 218, CRDB 7, Career Options 6, ReliefWeb 3, Daraja 2). Nothing deleted, republished or re-dated.
+- In active review by source: Fursa 275, AjiraWeb 9, CRDB 5, Standard Bank 3, Ajira 2, ReliefWeb 1, Career Options 1.
+- The 14-day expiry for verified vacancies without an official deadline (D-045) is unchanged: it applies when an administrator publishes; automatic publication still requires an official deadline.
+
+Configuration changes:
+- Fursa Tanzania: automatic publication switched off in /admin/sources (collection and discovery stay on; vacancies, configuration and history kept). Fursa items were already held as discovery leads; this removes the misleading override.
+- Repository variables: `SCRAPER_RUN_TIMES=06:30,12:30,19:30` (catch-up times) and `NEON_PROJECT_ID`. The Neon usage check needs the owner's `NEON_API_KEY` secret (organization key for the Daraja project); until it is added the check reports that it is skipped.
+
+cPanel availability monitor (installed 10 Dec, approved by the Board):
+- `~/.daraja-monitor/health-check.sh` (copy of `ops/cpanel/health-check.sh`, sha256 `880d5b4f…32fa`, mode 0700, folder 0700). Checks `ajira.daraja.co.tz/api/health/release` (reads the release file, no database) and `daraja.co.tz/` (a separate Laravel site on its own MySQL database, verified in its `.env` without printing secrets). 20-second timeouts, `flock` against overlap, logs capped at 200 lines.
+- Recipient: the existing cPanel cron email address (owner's choice), stored in `~/.daraja-monitor/health.conf` (mode 0600).
+- Test with a copy pointed at a missing page: one DOWN email after the second failed check, nothing on the third, one RECOVERED email when it answered again. Test copy removed.
+- Cron: one line added through cPanel > Cron Jobs after backing up the crontab (`.daraja-deploy/crontab.manual-backup-20261210…`). Both MZH lines verified present and unchanged; new baseline `~/release-checks/crontab-after-monitor-20261210.txt`. Final crontab (MAILTO hidden): MZH scheduler, MZH backup, Studio cron, process monitor, nproc guard, THA health import, and `*/10 * * * * /bin/bash /home/darajaco/.daraja-monitor/health-check.sh >> /home/darajaco/.daraja-monitor/cron.log 2>&1`.
+- It does not prove the database is healthy; the watchdog's 3-hour database checks remain for that.
+
+Baseline for the seven-day measurement (Neon project API, read without waking the database):
+- 10 Dec 11:50 UTC: 32.62 CU-hours (3.44 a day, database awake about 13.6 hours a day, projected 106.5 for December).
+- 10 Dec 13:37 UTC, after the releases: 33.04 CU-hours. Today's figure includes deploy checks, three scraper runs and the verification queries, so it is not a measure of the savings.
+- Measure daily at about the same time: CU-hours per day, projection, scraper runs (by reason), failures, catch-ups, active review backlog and automatic publications. No saving is claimed until a full week has run with all three changes. If the projection stays above 100 after the first days, escalate before the allowance runs out; any paid plan needs separate owner approval.
+
+Adaptive collection scheduling (Board item 4), checked against existing data:
+- Not supported by existing data, so it goes to Phase 3. Visits are stored only as monthly totals (`VisitorCounter`) and job views only per day (`JobViewDay`); there is no hourly activity, no search log and no source publication time (`Job.createdAt` is when Daraja found a vacancy, not when the employer published it). Scraper start, finish and outcome are available from the GitHub run history.
+- Smallest safe first step for Phase 3: an hour-of-week bucket on the existing buffered counters (no personal data, bots already excluded), written in the same 15-minute batch so it adds no database wake-ups. A weekly calculation can then suggest `SCRAPER_RUN_TIMES` within the 3-run limit, with the fixed times as fallback. Not built now.

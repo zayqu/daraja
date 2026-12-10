@@ -177,6 +177,8 @@ Rules for every model and every person:
   it, run `crontab -l` again and confirm both lines are still present.
 - Every handoff that touched cron must list the final `crontab -l` output.
 
+Other Daraja lines (keep): `*/10 * * * * /bin/bash /home/darajaco/.daraja-monitor/health-check.sh >> /home/darajaco/.daraja-monitor/cron.log 2>&1`, the database-free availability monitor (`ops/cpanel/README-health-check.md`, Board-approved 10 Dec 2026).
+
 Safety nets (do not disable): `ops/cpanel/deploy.sh` re-adds a missing MZH line
 whenever a deploy runs and saves the previous crontab as
 `crontab.before-guard-<UTC>`; it never adds a deploy line.

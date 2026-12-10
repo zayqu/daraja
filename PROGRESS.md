@@ -1562,3 +1562,19 @@ Neon baseline (free plan, since 1 Dec): 29.51 CU-hours on 9 Dec 18:00 UTC. About
 - Fix (owner-approved, 9 Dec): notes-only merges (`**.md`, `docs/**`) no longer publish a release, so the watchdog does not alarm for them. The watchdog now starts the scraper when GitHub skipped its scheduled run (no run in 200 minutes, 03:00-21:59 UTC only; least privilege `actions: write`). The watchdog's own runs are still subject to GitHub delays; a free external uptime check is the remaining option (needs an owner account, not done).
 - Deleted the 58 old `runtime.failed.*` deploy folders (owner-approved; nothing referenced them; live and rollback copies kept; health ok; /home 74% -> 73%).
 - Admin gap found: no "Return to review" action (only Edit / View / Reject). Planned for Batch E as an extension of the existing moderation action.
+
+### 10 December 2026: Phase 1 accepted; Phase 2 hardcoding audit
+
+Board accepted Phase 1 with operational limitations under monitoring.
+
+Phase 2 result: `docs/HARDCODING-REGISTER.md` (27 verified findings, classified A-H, with location, impact, correction, mechanism, priority and workstream). No code changed. Highlights:
+- No committed credentials (tracked files and history scanned). No P0 found.
+- Advertising: AdSense and Analytics IDs repeated in 3 places; Monetag provider details and CSP hosts hardcoded (CSP allows Monetag hosts even while it is off). For Batch C.
+- Job collection: one hand-written adapter per website; source IDs hardcoded in snapshot, precedence, alias and resolver logic; platform and social host lists repeated in 7 files; private-address checks repeated 3 times and text-only (no DNS check). Safe today (the production server fetches only two allowlisted hosts) but a required gate before Phase 3 admin-added URLs. No employer directory.
+- Existing mechanisms to reuse: site settings registry (16 keys), source settings over the catalogue seed, categories, environment.
+- Obsolete: in-process scheduler with node-cron, 4 unused dependencies (to confirm with a build), 5 starter SVGs and a test snapshot. Unused payment/plan/freelancer models kept (deferred by decision).
+- Justified hardcoding kept: fee/scam rules, 14-day expiry, Tanzania time, timeouts, MZH cron guard, production origin fallback, email wording.
+
+Operations follow-ups:
+- Neon allowance verified in the Neon billing page and docs: Free plan includes 100 compute-hours per project per month; at the limit the compute is suspended until the next billing period and connections fail (neon.com/docs/introduction/plans). Compute is fixed at 0.25 CU, so 3.3 CU-hours a day is about 13 hours awake a day. Usage 32.19 on 10 Dec; projection 100-104 for December: no buffer. Escalated to the owner. Options, none applied: (1) reduce database wake-ups (watchdog database check every 3 hours instead of hourly; scraper 5 runs a day instead of 7; note the new watchdog catch-up restores up to 7 runs and adds usage); (2) a usage alert at 80 compute-hours; (3) Launch plan at $0.106 per CU-hour (about $11 for 100 CU-hours; paid, needs approval). Seven-day measurement continues.
+- cPanel cron as a scheduler (evaluated, not implemented): server cron runs to the minute and costs nothing. (a) Health check from cron: `curl` the release and pages and email the owner through cPanel mail on failure; needs no credential; one new crontab line added by single-line edit (never replacing the crontab, MZH lines untouched). Recommended if the Board wants reliable monitoring. (b) Starting GitHub scraper runs from cron needs a GitHub token stored on the shared host (fine-grained, actions:write on this repository only, file mode 600); adds a credential to rotate; not recommended unless (a) and the catch-up prove insufficient.

@@ -5,6 +5,7 @@ const {
   isSafePublicHttpUrl,
 } = require("./source-page");
 const urlSafety = require("../../lib/url-safety.cjs");
+const { sourceCollection } = require("./job-policy");
 
 const GOOGLE_SEARCH_URL = "https://www.google.com/search";
 const SEARCH_TIMEOUT_MS = 12000;
@@ -335,7 +336,7 @@ async function enrichJobsWithOfficialEmployerMedia(
       continue;
     }
 
-    if (source === "ajira") continue;
+    if (!sourceCollection(source).searchEmployerWebsite) continue;
 
     const directCandidates = [
       ...new Set(

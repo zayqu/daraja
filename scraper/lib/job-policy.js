@@ -53,7 +53,6 @@ function sourcePolicy(sourceId) {
   let precedence = PRECEDENCE.unknown;
   if (sourceId === "daraja") precedence = PRECEDENCE.daraja;
   else if (Number.isInteger(explicit) && explicit > 0) precedence = explicit;
-  else if (sourceId === "ajira") precedence = PRECEDENCE.government;
   else if (config?.adapter === "verified-agency") precedence = PRECEDENCE.agency;
   else if (config?.category === "general_tanzania_job_websites") precedence = PRECEDENCE.board;
   else if (config) precedence = PRECEDENCE.official;
@@ -61,6 +60,31 @@ function sourcePolicy(sourceId) {
   return {
     autoPublish: config?.publishPolicy?.autoPublish === true,
     precedence,
+  };
+}
+
+// Per-source collection settings from the catalogue and /admin/sources
+// overrides (HC-06): no source IDs in shared code.
+//   authoritativeSnapshot    a run lists every open vacancy, so records
+//                            missing from it are archived
+//   sourceIdAliases          other source IDs whose records are the same
+//                            vacancies (legacy IDs, earlier copies)
+//   applicationResolverHosts hosts the apply route may read to find the
+//                            employer's application page
+//   searchEmployerWebsite    false: do not look up employer websites
+//   deniedStatuses           HTTP statuses that mean "this source refused the
+//                            runner this time": keep its vacancies, warn, retry
+function sourceCollection(sourceId) {
+  const collection = SOURCE_CONFIG.get(sourceId)?.collection || {};
+  const list = (value) => (Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []);
+  return {
+    authoritativeSnapshot: collection.authoritativeSnapshot === true,
+    sourceIdAliases: list(collection.sourceIdAliases),
+    applicationResolverHosts: list(collection.applicationResolverHosts).map((host) => host.toLowerCase()),
+    searchEmployerWebsite: collection.searchEmployerWebsite !== false,
+    deniedStatuses: (Array.isArray(collection.deniedStatuses) ? collection.deniedStatuses : [])
+      .map(Number)
+      .filter((status) => Number.isInteger(status) && status >= 400 && status <= 599),
   };
 }
 
@@ -158,5 +182,6 @@ module.exports = {
   decidePublication,
   feeSignal,
   isFieldLabelTitle,
+  sourceCollection,
   sourcePolicy,
 };

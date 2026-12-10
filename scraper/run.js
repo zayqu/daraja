@@ -28,7 +28,14 @@ const {
   loadSourceSettings,
 } = require("./lib/source-settings");
 const { loadCategories } = require("./lib/categories");
-const { configurePolicy } = require("./lib/job-policy");
+const { configurePolicy, sourceCollection } = require("./lib/job-policy");
+
+// The HTTP status in an adapter error, when the source lists it as "denied".
+function deniedHttpStatus(sourceId, error) {
+  const match = String(error?.message || "").match(/\bHTTP (\d{3})\b/);
+  const status = match ? Number(match[1]) : 0;
+  return status && sourceCollection(sourceId).deniedStatuses.includes(status) ? status : 0;
+}
 const { prepareVerifiedVacancies } = require("./lib/verified-publication");
 const {
   drainQueue,
@@ -322,13 +329,15 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
         }
         console.log(JSON.stringify(summary));
       } catch (error) {
-        // ReliefWeb sometimes rejects the hosted runner with HTTP 406.
-        // Preserve its last known vacancies and report degraded health without
-        // failing successful imports from independent sources.
-        if (source.id === "reliefweb" && /ReliefWeb returned HTTP 406\b/.test(String(error.message))) {
+        // Some sites refuse the hosted runner now and then (ReliefWeb 406,
+        // Fursa and AjiraWeb 415). The statuses that mean this are set per
+        // source (collection.deniedStatuses): keep the last known vacancies,
+        // warn, and do not fail imports from independent sources.
+        const deniedStatus = deniedHttpStatus(source.id, error);
+        if (deniedStatus) {
           warnings.push({
             source: source.id,
-            warning: "ReliefWeb denied this run (HTTP 406); existing jobs preserved, retry on next schedule",
+            warning: `${source.name} denied this run (HTTP ${deniedStatus}); existing jobs preserved, retry on next schedule`,
           });
           summaries.push({
             source: source.id,
@@ -339,7 +348,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
             preserved: true,
             durationMs: Date.now() - sourceStartedAt,
           });
-          console.warn(`${source.name}: HTTP 406, preserving existing records.`);
+          console.warn(`${source.name}: HTTP ${deniedStatus}, preserving existing records.`);
         } else {
           // "fetch failed" hides the real reason (TLS chain, DNS, reset) in
           // error.cause; report it so a recurring failure has a known cause.

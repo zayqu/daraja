@@ -37,11 +37,12 @@ Direction: D-047 (inclusive opportunity platform). One step per pull request, ea
 
 | Step | Scope | Status |
 |---|---|---|
-| 3.1 | Shared URL-safety guard and host groups (`lib/url-safety.cjs`, HC-08/HC-09): DNS check, every redirect re-checked, used by every reader of administrator or website URLs | In review |
-| 3.2 | Source-ID special cases moved into per-source configuration in the catalogue and `ScraperSourceSetting.config` (HC-06) | Next |
+| 3.1 | Shared URL-safety guard and host groups (`lib/url-safety.cjs`, HC-08/HC-09): DNS check pinned to the connection, every redirect re-checked, used by every reader of administrator or website URLs | Released 10 Dec (#277) |
+| 3.2 | Source-ID special cases moved into per-source `collection` settings in the catalogue (HC-06): snapshot sources, legacy IDs, apply-route hosts, employer-website lookup, runner refusals | In review |
 | 3.3 | Reusable recruitment-platform adapters (SmartRecruiters, Workday, Greenhouse, Lever and similar) selectable in `/admin/sources`, with a detector that proposes adapter and settings for a pasted URL; catalogue clean-up (HC-04, HC-05, HC-07) | Planned |
 | 3.4 | Coverage of every work level: professional, entry-level, vocational, skilled, casual and no-formal-qualification (classification on existing categories and keywords, plus suitable verified sources) | Planned |
-| 3.5 | Fursa and other discovery leads: find the employer's own advert, extract it and verify it automatically when eligible; no administrator setting bypasses vacancy-level verification | Planned |
+| 3.5 | Discovery leads (Fursa and others): keep discovery and verification notes out of vacancy descriptions; automatically look for the employer's own advert and fill missing facts before asking a person; reconsider existing leads with the improved checks; no administrator setting bypasses vacancy-level verification | Planned |
+| 3.5b | Informal application channels (WhatsApp, Gmail and similar): never proof of legitimacy on their own, never an automatic disqualification; proportionate checks and a safe review path so genuine small employers can be published | Planned |
 | 3.6 | Employer directory on the existing `Employer` model (HC-10; migration needs approval) | Planned |
 | 3.7 | Adaptive collection scheduling: hour-of-week activity buckets on the existing buffered counters, weekly recommendation within 3 scheduled runs a day, fixed times as fallback | Planned |
 

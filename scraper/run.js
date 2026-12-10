@@ -19,7 +19,7 @@ const { collectAjiraWebJobs } = require("./sources/ajiraweb");
 const { collectCrdbJobs } = require("./sources/crdb");
 const { collectNmbJobs } = require("./sources/nmb");
 const { collectReliefWebJobs } = require("./sources/reliefweb");
-const { collectStandardBankJobs } = require("./sources/standardbank");
+const { collectSmartRecruitersJobs } = require("./sources/platforms/smartrecruiters");
 const { collectVerifiedAgencyJobs } = require("./sources/verified-agency");
 const { summarizeClassifications } = require("./lib/categories");
 const {
@@ -100,7 +100,9 @@ const adapters = {
   crdb: () => collectCrdbJobs(),
   nmb: () => collectNmbJobs(),
   reliefweb: () => collectReliefWebJobs(),
-  standardbank: () => collectStandardBankJobs(),
+  // Reusable platform readers (Phase 3.3): employer settings come from the
+  // source's `platform` block in the catalogue.
+  smartrecruiters: (source) => collectSmartRecruitersJobs(source),
   "verified-agency": (source, { renderer }) =>
     collectVerifiedAgencyJobs(source, { render: renderer.render }),
 };

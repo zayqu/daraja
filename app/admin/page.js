@@ -4,7 +4,7 @@ import { Badge, PageHeader, Panel, StatCard, formatDate } from "@/components/das
 import styles from "@/components/dashboard/dashboard.module.css";
 import NavIcon from "@/components/ui/NavIcon";
 import { requireAdminPage } from "@/lib/admin-guard";
-import { getAdminQueueCounts } from "@/lib/admin-queue";
+import { getAdminQueueCounts, reviewQueueWhere } from "@/lib/admin-queue";
 import prisma from "@/lib/prisma";
 import { getServerT } from "@/lib/i18n-server";
 import sourceSettingsModule from "@/scraper/lib/source-settings";
@@ -98,7 +98,7 @@ export default async function AdminOverviewPage() {
     prisma.job.count({ where: { moderationStatus: "PUBLISHED", active: true, createdAt: { gte: weekAgo } } }),
     prisma.user.count({ where: { role: "JOB_SEEKER", createdAt: { gte: weekAgo } } }),
     prisma.job.findMany({
-      where: { moderationStatus: "PENDING_REVIEW" },
+      where: reviewQueueWhere(),
       orderBy: { createdAt: "desc" },
       take: 8,
       select: {
@@ -115,7 +115,7 @@ export default async function AdminOverviewPage() {
       },
     }),
     prisma.job.findFirst({
-      where: { moderationStatus: "PENDING_REVIEW" },
+      where: reviewQueueWhere(),
       orderBy: { createdAt: "asc" },
       select: { createdAt: true },
     }),

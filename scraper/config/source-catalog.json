@@ -9,7 +9,15 @@
       "enabled": true,
       "adapter": "ajira",
       "publishPolicy": {
-        "autoPublish": true
+        "autoPublish": true,
+        "precedence": 2
+      },
+      "collection": {
+        "authoritativeSnapshot": true,
+        "applicationResolverHosts": [
+          "portal.ajira.go.tz"
+        ],
+        "searchEmployerWebsite": false
       }
     },
     {
@@ -147,6 +155,11 @@
       "publishPolicy": {
         "autoPublish": false,
         "precedence": 6
+      },
+      "collection": {
+        "deniedStatuses": [
+          415
+        ]
       }
     },
     {
@@ -166,6 +179,12 @@
       "adapter": "ajiraweb",
       "publishPolicy": {
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true,
+        "deniedStatuses": [
+          415
+        ]
       }
     },
     {
@@ -286,7 +305,12 @@
       "url": "https://reliefweb.int/jobs?advanced-search=%28C244%29",
       "category": "general_tanzania_job_websites",
       "enabled": true,
-      "adapter": "reliefweb"
+      "adapter": "reliefweb",
+      "collection": {
+        "deniedStatuses": [
+          406
+        ]
+      }
     },
     {
       "id": "unjobs-tanzania",
@@ -2178,6 +2202,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     },
     {
@@ -2319,6 +2346,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     },
     {
@@ -2348,6 +2378,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     },
     {
@@ -2379,6 +2412,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     },
     {
@@ -2411,6 +2447,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     },
     {
@@ -2443,6 +2482,9 @@
         "hideSourceBranding": true,
         "rejectEditorialTitles": true,
         "autoPublish": true
+      },
+      "collection": {
+        "authoritativeSnapshot": true
       }
     }
   ]

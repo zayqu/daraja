@@ -1940,10 +1940,27 @@
     {
       "id": "world-vision-careers",
       "name": "World Vision Careers",
-      "url": "https://www.wvi.org/careers",
+      "url": "https://worldvision.wd1.myworkdayjobs.com/WorldVisionInternational",
       "category": "ngos_and_development_organizations",
-      "enabled": false,
-      "adapter": null
+      "enabled": true,
+      "adapter": "workday",
+      "platform": {
+        "tenant": "worldvision",
+        "instance": "wd1",
+        "site": "WorldVisionInternational",
+        "countryName": "Tanzania",
+        "defaultCompanyName": "World Vision",
+        "companyNames": {
+          "WV Tanzania": "World Vision Tanzania"
+        },
+        "sourceIdPrefix": "world-vision-workday"
+      },
+      "publishPolicy": {
+        "autoPublish": false
+      },
+      "collection": {
+        "authoritativeSnapshot": true
+      }
     },
     {
       "id": "plan-international-jobs",

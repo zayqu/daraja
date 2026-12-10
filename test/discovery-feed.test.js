@@ -64,7 +64,9 @@ test("collector performs only one bounded same-host feed read and never visits c
   const jobs = await collectDiscoveryFeedJobs(SOURCE,{now:NOW,fetchFn:async(url,options)=>{calls.push({url,options}); return {ok:true,text:async()=>feed(item())};}});
   assert.equal(calls.length,1);
   assert.equal(calls[0].url,SOURCE.feed.url);
-  assert.equal(calls[0].options.redirect,'error');
+  // Redirects are never followed (shared guard, manual mode with no hops).
+  assert.equal(calls[0].options.redirect,'manual');
+  await assert.rejects(collectDiscoveryFeedJobs(SOURCE,{now:NOW,fetchFn:async()=>({ok:false,status:302,headers:{get:()=> 'https://169.254.169.254/'}})}),/Too many redirects|HTTP 302/);
   assert.equal(jobs.length,1);
   await assert.rejects(collectDiscoveryFeedJobs({...SOURCE,feed:{url:'https://evil.example/feed'}},{fetchFn:()=>{throw Error('must not fetch');}}),/configured public HTTPS/);
 });

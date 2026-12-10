@@ -13,6 +13,7 @@ const {
   inspectEmployerPage,
   isSafePublicHttpUrl,
 } = require("../lib/source-page");
+const urlSafety = require("../../lib/url-safety.cjs");
 
 const REQUEST_TIMEOUT_MS = 30000;
 const GOOGLE_SEARCH_URL = "https://www.google.com/search";
@@ -21,16 +22,8 @@ const DEFAULT_MAX_GOOGLE_RESULTS = 20;
 
 const MONTHS =
   "January|February|March|April|May|June|July|August|September|October|November|December";
-const BLOCKED_APPLICATION_HOSTS = [
-  "facebook.com",
-  "instagram.com",
-  "linkedin.com",
-  "x.com",
-  "twitter.com",
-  "youtube.com",
-  "whatsapp.com",
-  "t.me",
-];
+// Not application destinations (shared host groups, lib/url-safety.cjs).
+const BLOCKED_APPLICATION_HOSTS = [...urlSafety.SOCIAL_HOSTS, "whatsapp.com", "t.me"];
 
 
 function htmlToText(value) {
@@ -54,15 +47,7 @@ function normalizeHost(value) {
   }
 }
 
-function hostMatches(hostname, expected) {
-  const host = String(hostname || "").toLowerCase().replace(/^www\./, "");
-  const target = String(expected || "").toLowerCase().replace(/^www\./, "");
-  return Boolean(
-    host &&
-      target &&
-      (host === target || host.endsWith("." + target))
-  );
-}
+const hostMatches = (hostname, expected) => urlSafety.isHostOrSubdomain(hostname, expected);
 
 function isAllowedHost(urlValue, source) {
   try {
@@ -192,15 +177,17 @@ function discoverGoogleLinks(html, source) {
   return results;
 }
 
+// Source URLs can be entered by an administrator, so every fetch goes
+// through the shared guard (DNS checked, every redirect re-checked).
 async function fetchHtml(url, fetchFn = fetch) {
-  const response = await fetchFn(url, {
-    redirect: "follow",
+  const response = await urlSafety.safeFetch(url, {
+    fetchFn,
+    timeoutMs: REQUEST_TIMEOUT_MS,
     headers: {
       Accept: "text/html,application/xhtml+xml",
       "Accept-Language": "en",
       "User-Agent": SCRAPER_USER_AGENT,
     },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (!response?.ok) {

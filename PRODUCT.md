@@ -13,6 +13,14 @@ career tools, employer hiring software, freelance services/projects, payments
 readiness and AI assistance. Security, privacy and trust are platform features
 that every product area depends on.
 
+Permanent direction (D-047, Board, 10 December 2026): Daraja is an inclusive
+opportunity platform. Its future scope includes scholarships, training, grants,
+legitimate financing opportunities, entrepreneurship and youth development
+programmes, alongside jobs at every level: professional, entry-level,
+vocational, skilled, casual and work that needs no formal qualification.
+Collection and verification are built as reusable capabilities with that
+expansion in mind; the additional opportunity modules are not built yet.
+
 ## Product priorities
 
 The product order is deliberate:
@@ -92,7 +100,9 @@ must follow explicit application/talent-discovery permissions.
 
 Public discovery of verified government, NGO, corporate, finance, healthcare,
 education, technology, engineering, graduate, internship, contract and remote
-vacancies.
+vacancies, and of entry-level, vocational, skilled-trade, casual and
+no-formal-qualification work (drivers, cleaners, security guards, artisans,
+farm and factory work). Every level goes through the same verification.
 
 Public users can browse, search and open vacancy details without an account.
 Closed vacancies belong in Expired, not Open. External applications must lead

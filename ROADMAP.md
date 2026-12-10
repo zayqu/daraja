@@ -16,7 +16,7 @@ Each item ships as its own tested pull request; production changes need owner ap
 | B | Neon compute savings, durable collection queue, monitoring split | Released (#264); savings not yet measurable (see Operations) |
 | Phase 2 hotfix | Automatic publication follows source settings (D-046, #272); visitor counter batched, 3-hour database checks, Neon usage alert (#273); 3 normal scraper runs a day (#274); cPanel availability monitor | Released 10 Dec; seven-day measurement running |
 | Phase 2 audit | Application-wide hardcoding register (`docs/HARDCODING-REGISTER.md`, 27 findings) | Accepted and merged 10 Dec (#271) |
-| Phase 3 | Configuration-driven job collection: reuse the source catalogue and database overrides, reusable platform adapters, consolidated source lists, remove source-specific rules from shared logic, URL-safety gate (DNS and redirects) before any administrator-configured URL, employer directory on the existing `Employer` model (migration needs approval). Also: Fursa leads located and verified at the employer's own advert; adaptive collection scheduling (hour-of-week activity bucket, weekly recommendation within 3 runs a day, fixed times as fallback) | Next (authorized direction) |
+| Phase 3 | See "Phase 3 plan" below. Configuration-driven job collection: reuse the source catalogue and database overrides, reusable platform adapters, consolidated source lists, remove source-specific rules from shared logic, URL-safety gate (DNS and redirects) before any administrator-configured URL, employer directory on the existing `Employer` model (migration needs approval). Also: Fursa leads located and verified at the employer's own advert; adaptive collection scheduling (hour-of-week activity bucket, weekly recommendation within 3 runs a day, fixed times as fallback) | Next (authorized direction) |
 | C | Provider-independent Advertising Manager (below), including register items HC-01..03. Monetag switched off 3 Dec for security | Paused |
 | D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Paused |
 | E | Form quality, security and usability (below), plus HC-15, HC-25, HC-26 and an admin "Return to review" action on the existing moderation route | Paused |
@@ -30,6 +30,22 @@ Each item ships as its own tested pull request; production changes need owner ap
 - Scraper: 3 normal runs a day (06:30, 12:30, 19:30 Tanzania); the watchdog starts at most one catch-up per missed time. Measure freshness, successful runs, failures and catch-ups.
 - Monitoring: GitHub watchdog (release, availability every 30 minutes, database pages every 3 hours) plus the cPanel availability monitor every 10 minutes (no database, one email on failure and one on recovery).
 - Unresolved vacancies stay in review; unavailable adverts are not re-investigated without new evidence.
+
+### Phase 3 plan - configuration-driven, inclusive job collection (started 10 December 2026)
+
+Direction: D-047 (inclusive opportunity platform). One step per pull request, each tested and verified before the next. Migrations need separate approval.
+
+| Step | Scope | Status |
+|---|---|---|
+| 3.1 | Shared URL-safety guard and host groups (`lib/url-safety.cjs`, HC-08/HC-09): DNS check, every redirect re-checked, used by every reader of administrator or website URLs | In review |
+| 3.2 | Source-ID special cases moved into per-source configuration in the catalogue and `ScraperSourceSetting.config` (HC-06) | Next |
+| 3.3 | Reusable recruitment-platform adapters (SmartRecruiters, Workday, Greenhouse, Lever and similar) selectable in `/admin/sources`, with a detector that proposes adapter and settings for a pasted URL; catalogue clean-up (HC-04, HC-05, HC-07) | Planned |
+| 3.4 | Coverage of every work level: professional, entry-level, vocational, skilled, casual and no-formal-qualification (classification on existing categories and keywords, plus suitable verified sources) | Planned |
+| 3.5 | Fursa and other discovery leads: find the employer's own advert, extract it and verify it automatically when eligible; no administrator setting bypasses vacancy-level verification | Planned |
+| 3.6 | Employer directory on the existing `Employer` model (HC-10; migration needs approval) | Planned |
+| 3.7 | Adaptive collection scheduling: hour-of-week activity buckets on the existing buffered counters, weekly recommendation within 3 scheduled runs a day, fixed times as fallback | Planned |
+
+Designed for reuse by future opportunity types (scholarships, training, grants, financing, entrepreneurship, youth programmes) without building them now.
 
 ### Batch C - Provider-independent Advertising Manager (not implemented yet)
 

@@ -152,7 +152,7 @@ export default function JobForm({ job = null, categories }) {
           <textarea id="job-description" aria-describedby="job-description-help" className={styles.textarea} value={values.description} onChange={set("description")} maxLength={20000} required />
           <p id="job-description-help" className={styles.help}>
             {hasInternalReviewText(values.description)
-              ? "Add the employer's verified duties, requirements and application instructions here, then save before publishing."
+              ? "Replace this placeholder with the employer's verified duties, requirements and application instructions, then save."
               : "Put each heading and each requirement on its own line; Daraja formats it into sections."}
           </p>
         </div>

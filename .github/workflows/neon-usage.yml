@@ -2,9 +2,12 @@ name: Neon compute usage
 
 # Daily check of this month's Neon compute use against the free allowance
 # (Board, 10 Dec 2026). It reads the Neon project API only, which never wakes
-# the database, and fails (GitHub emails the owner) at 80 CU-hours, at 90
-# (urgent), or when the month is on course to pass 100. Needs the repository
-# secret NEON_API_KEY and variable NEON_PROJECT_ID; without them it is skipped.
+# the database. It fails (GitHub emails the owner) once per escalation: on
+# course to pass 100, then 80 CU-hours used, then 90 (urgent). The level
+# already reported is kept in the Actions cache for the billing period, so the
+# same alert is not repeated daily. Needs the repository secret NEON_API_KEY
+# (an organization key scoped to the Daraja project) and the variable
+# NEON_PROJECT_ID; without them it is skipped.
 on:
   schedule:
     - cron: "23 4 * * *"
@@ -35,5 +38,19 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - name: Restore the level already reported
+        uses: actions/cache/restore@v4
+        with:
+          path: .neon-usage
+          key: neon-usage-${{ github.run_id }}
+          restore-keys: neon-usage-
+
       - name: Compare this month's compute use with the allowance
         run: node scripts/neon-usage-check.js
+
+      - name: Save the level reported
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .neon-usage
+          key: neon-usage-${{ github.run_id }}

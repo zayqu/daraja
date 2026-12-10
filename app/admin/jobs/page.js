@@ -6,6 +6,7 @@ import { requireAdminPage } from "@/lib/admin-guard";
 import { getCategoryNames } from "@/lib/public-jobs";
 import prisma from "@/lib/prisma";
 import { closedJobsWhere, reviewQueueWhere } from "@/lib/admin-queue";
+import { hasInternalReviewText } from "@/lib/job-text";
 import sourceSettingsModule from "@/scraper/lib/source-settings";
 
 const { getSourceCatalog } = sourceSettingsModule;
@@ -57,6 +58,8 @@ function jobActions(job) {
         source: sourceName(job.source),
         sourceUrl: job.sourceUrl || "",
         applicationUrl: (job.applicationUrl || "").replace(/^mailto:/, ""),
+        needsDescription: hasInternalReviewText(job.description),
+        editUrl: `/admin/jobs/${job.id}#job-description`,
       },
       tone: "primary",
     });
@@ -121,6 +124,7 @@ export default async function AdminJobsPage({ searchParams }) {
         source: true,
         sourceUrl: true,
         applicationUrl: true,
+        description: true,
         deadline: true,
         deadlineWording: true,
         listingExpiresAt: true,

@@ -27,7 +27,8 @@ const NO_DEADLINE_CHECKS = [
 // reason, then refresh the server-rendered list.
 //
 // actions: [{ label, method, url, body, confirm, askReason, verifySource, review, tone }]
-// `review` ({ title, company, deadline, source, sourceUrl, applicationUrl })
+// `review` ({ title, company, deadline, source, sourceUrl, applicationUrl,
+// needsDescription, editUrl })
 // is shown in the publish check so the editor sees the evidence in one place.
 export default function AdminRowActions({ actions, links = [] }) {
   const router = useRouter();
@@ -147,7 +148,11 @@ export default function AdminRowActions({ actions, links = [] }) {
   return (
     <div>
       <div className={styles.rowActions}>
-        {primary ? (
+        {primary?.verifySource && primary.review?.needsDescription ? (
+          <a className={toneClass.primary} href={primary.review.editUrl}>
+            Complete description
+          </a>
+        ) : primary ? (
           <button
             type="button"
             className={toneClass.primary}

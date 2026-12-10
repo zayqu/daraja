@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./AdminJobReviewQueue.module.css";
+import { hasInternalReviewText } from "@/lib/job-text";
 
 function formatDate(value) {
   if (!value) return null;
@@ -40,6 +41,7 @@ function ReviewItem({ job, onDone }) {
   const [state, setState] = useState("idle");
   const [error, setError] = useState("");
   const deadline = formatDate(job.deadline);
+  const needsDescription = hasInternalReviewText(job.description);
 
   async function decide(status) {
     setState("saving");
@@ -86,7 +88,11 @@ function ReviewItem({ job, onDone }) {
           >
             {open ? "Close" : "Review"}
           </button>
-          {!open ? (
+          {needsDescription ? (
+            <a className={styles.approve} href={`/admin/jobs/${job.id}#job-description`}>
+              Complete description
+            </a>
+          ) : !open ? (
             <button
               type="button"
               className={styles.approve}
@@ -121,6 +127,10 @@ function ReviewItem({ job, onDone }) {
 
       {job.description && <p className={styles.excerpt}>{job.description.slice(0, 280)}</p>}
 
+      {needsDescription ? (
+        <p className={styles.reason}>Add the employer&apos;s verified job description before publishing.</p>
+      ) : null}
+
       {job.sourceUrl && (
         <a className={styles.original} href={job.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">
           Open original vacancy
@@ -132,6 +142,7 @@ function ReviewItem({ job, onDone }) {
           id={`${panelId}-check`}
           type="checkbox"
           checked={sourceReviewed}
+          disabled={needsDescription}
           onChange={(event) => setSourceReviewed(event.target.checked)}
         />
         I checked the original vacancy, deadline, application destination and the accuracy/originality of this Ajira description.
@@ -140,7 +151,7 @@ function ReviewItem({ job, onDone }) {
         <button
           type="button"
           className={styles.publish}
-          disabled={state === "saving" || !sourceReviewed || (job.source !== "daraja" && !job.sourceUrl) || !deadline}
+          disabled={state === "saving" || needsDescription || !sourceReviewed || (job.source !== "daraja" && !job.sourceUrl) || !deadline}
           onClick={() => decide("PUBLISHED")}
         >
           Approve and publish

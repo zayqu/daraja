@@ -10,15 +10,24 @@ Each item ships as its own tested pull request; production changes need owner ap
 
 | Batch | Scope | Status |
 |---|---|---|
-| A | Review & publish dialog, shared dialogs, English mode, phone theme, deadline time zone, third-party scripts kept off sensitive pages, discovery notes blocked from public pages | PR #258, release first |
-| Expiry (D-045) | 14-day listing for verified jobs without an official deadline | PR #259 |
-| Cleanup | Evidence-backed title/employer corrections (dry run, audited apply) | PR #260, apply needs approval |
-| B | Neon compute savings, durable collection queue, monitoring split | PR #261 |
-| C | Provider-independent Advertising Manager (below). Monetag switched off 3 Dec for security | Paused until the release chain is stable |
+| A | Review & publish dialog, shared dialogs, English mode, phone theme, deadline time zone, third-party scripts kept off sensitive pages, discovery notes blocked from public pages | Released (#258) |
+| Expiry (D-045) | 14-day listing for verified jobs without an official deadline | Released (#262) |
+| Cleanup | Evidence-backed title/employer and deadline corrections | Applied 9 Dec (156 field changes, audited); tooling #263/#265/#267 |
+| B | Neon compute savings, durable collection queue, monitoring split | Released (#264); savings not yet measurable (see Operations) |
+| Phase 2 audit | Application-wide hardcoding register (`docs/HARDCODING-REGISTER.md`) | Done 10 Dec, for Board review |
+| Phase 3 | Configuration-driven job collection: platform adapters, per-source config instead of source-ID code, shared URL-safety guard, employer directory on the existing `Employer` model (migration needs approval) | Next, after Board review of the register |
+| C | Provider-independent Advertising Manager (below), including register items HC-01..03. Monetag switched off 3 Dec for security | Paused |
 | D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Paused |
-| E | Form quality, security and usability (below) | Paused |
-| Audit | Comprehensive Founder Board, QA tester and ordinary-user audit (the earlier audit was preliminary, not product acceptance) | Paused |
+| E | Form quality, security and usability (below), plus HC-15, HC-25, HC-26 and an admin "Return to review" action on the existing moderation route | Paused |
+| Housekeeping | Small PR when convenient: HC-13, HC-17, HC-20, HC-21, HC-22 | Not started |
+| Audit | Comprehensive Founder Board, QA tester and ordinary-user audit (the earlier audit was preliminary, not product acceptance) | Paused (after Phase 3-5) |
 | Figma | Final visual acceptance audit (no redesign) | Paused |
+
+### Operations under monitoring (10 December 2026)
+
+- Neon free plan: 100 compute-hours per project per month; at the limit Neon suspends the compute until the next billing period (database connections fail). Usage 32.19 by 10 Dec, about 3.3 a day: on course for roughly 100-104. Escalated to the owner; options recorded in PROGRESS.md. Seven-day measurement continues; no savings claimed.
+- GitHub scheduling: scheduled runs are delayed or dropped. The watchdog now starts a skipped scraper run, but the watchdog itself depends on GitHub scheduling. cPanel cron evaluated as an alternative (PROGRESS.md); not implemented.
+- Unresolved vacancies stay in review; unavailable adverts are not re-investigated without new evidence.
 
 ### Batch C - Provider-independent Advertising Manager (not implemented yet)
 

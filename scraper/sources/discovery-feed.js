@@ -3,13 +3,13 @@ const { SCRAPER_USER_AGENT } = require("../lib/runtime-config");
 const { cleanText, deduplicateJobs, mapEmploymentType, parseDeadline } = require("../lib/jobs");
 const { feeSignal } = require("../lib/job-policy");
 const { extractDeadline } = require("./ajiraweb");
+const urlSafety = require("../../lib/url-safety.cjs");
 
 // Adapted from source-learning (PR #186). A discovery board supplies leads,
 // never original-source evidence or automatic publication authority.
 const NON_VACANCY = /\b(?:called\s+for|names\s+called|kuitwa|results?|matokeo|selection|admission|scholarships?|tenders?|interview\s+schedule)\b/i;
-const SOCIAL_HOSTS = /(?:^|\.)(?:facebook\.com|twitter\.com|x\.com|instagram\.com|linkedin\.com|youtube\.com|whatsapp\.com|t\.me|google\.com|wa\.me)$/i;
-const ATS_HOSTS = /(?:^|\.)(?:smartrecruiters\.com|greenhouse\.io|lever\.co|myworkdayjobs\.com|oraclecloud\.com)$/i;
-const PRIVATE_HOST = /^(?:localhost|0\.0\.0\.0|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[|.*\.local$|.*\.internal$)/i;
+// Links that are never the employer's own notice (shared host groups).
+const NOT_OFFICIAL_HOSTS = [...urlSafety.SOCIAL_HOSTS, ...urlSafety.MESSAGING_HOSTS, ...urlSafety.SEARCH_AND_SHORTENER_HOSTS];
 
 function roleTitle(value) {
   return cleanText(value).split(/\s+(?:job\s+vacanc(?:y|ies)|vacanc(?:y|ies)|jobs?)\s+at\s+/i)[0]
@@ -21,8 +21,7 @@ function itemText(node, tag) {
 function publicUrl(value, base) {
   try {
     const url = new URL(value, base);
-    return url.protocol === "https:" && !url.username && !url.password && !PRIVATE_HOST.test(url.hostname)
-      ? url : null;
+    return urlSafety.isSafePublicHttpUrl(url.toString(), { httpsOnly: true }) ? url : null;
   } catch { return null; }
 }
 function officialLinkFrom(html, articleUrl) {
@@ -33,8 +32,8 @@ function officialLinkFrom(html, articleUrl) {
     const url = publicUrl($(element).attr("href"), articleUrl);
     if (!url) return;
     const host = url.hostname.replace(/^www\./, "");
-    if (host === boardHost || host.endsWith(`.${boardHost}`) || SOCIAL_HOSTS.test(host)) return;
-    const score = (ATS_HOSTS.test(host) ? 4 : 0) + (/apply|tuma|maombi/i.test($(element).text()) ? 2 : 0)
+    if (host === boardHost || host.endsWith(`.${boardHost}`) || urlSafety.hostMatches(host, NOT_OFFICIAL_HOSTS)) return;
+    const score = (urlSafety.hostMatches(host, urlSafety.RECRUITMENT_PLATFORM_HOSTS) ? 4 : 0) + (/apply|tuma|maombi/i.test($(element).text()) ? 2 : 0)
       + (url.pathname.replace(/\/+$/, "").length > 1 ? 1 : 0);
     if (score) candidates.push({ url: url.toString(), score });
   });
@@ -92,8 +91,9 @@ async function collectDiscoveryFeedJobs(source, { fetchFn = fetch, now = new Dat
   const feedUrl = publicUrl(source.feed?.url);
   const sourceHost = new URL(source.url).hostname.replace(/^www\./, "");
   if (!feedUrl || feedUrl.hostname.replace(/^www\./, "") !== sourceHost) throw new Error("Discovery feed must use its configured public HTTPS source host");
-  const response = await fetchFn(feedUrl.toString(), {
-    redirect: "error", signal: AbortSignal.timeout(30000),
+  // No redirects: a feed that moves must be reconfigured, not followed.
+  const response = await urlSafety.safeFetch(feedUrl.toString(), {
+    fetchFn, maxRedirects: 0, timeoutMs: 30000, httpsOnly: true,
     headers: { Accept: "application/rss+xml, application/xml;q=0.9", "User-Agent": SCRAPER_USER_AGENT },
   });
   if (!response.ok) throw new Error(`${source.name} feed returned HTTP ${response.status}`);

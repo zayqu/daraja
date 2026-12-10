@@ -143,9 +143,17 @@ guess vacancy IDs from titles or scrape authenticated sessions.
 
 The standalone audit CI intentionally returns a failing status when it cannot
 verify source details; this is a monitoring signal, not a production incident.
-The main live scheduler is unchanged. The editorial gate additionally holds
-all machine-formatted drafts for an independent factual and originality
-review until an approved reliable rewrite workflow exists.
+The main live scheduler is unchanged. From 10 November to the D-046 hotfix
+the editorial gate also held *every* machine-formatted draft for a human
+factual and originality review, which silently overrode each source's
+automatic-publication setting. D-046 retires that blanket hold. The gate still
+holds a draft when the vacancy fails the strict eligibility checks (official
+source, verified employer evidence, official deadline in the future,
+role-specific description, application route) or when the draft keeps more
+than 25% of the original wording. An eligible draft is then published only if
+its source is approved for automatic publication (`/admin/sources`, D-030);
+every other source still goes to review. Discovery sources such as Fursa stay
+in review whatever their setting says about the employer domain.
 
 ## New verified discovery route — official PSRS document archive
 

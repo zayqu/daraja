@@ -5,49 +5,23 @@ const BLOCKED_MEDIA_PATTERNS =
   /(?:pixel|tracker|tracking|spacer|favicon|avatar|badge|sprite|emoji)/i;
 const SOURCE_PAGE_TIMEOUT_MS = 20_000;
 
-const DIRECT_APPLICATION_HOSTS = [
-  "greenhouse.io",
-  "jobs.smartrecruiters.com",
-  "lever.co",
-  "myworkdayjobs.com",
-  "workdayjobs.com",
-  "oraclecloud.com",
-  "successfactors.com",
-  "taleo.net",
-];
+const urlSafety = require("../../lib/url-safety.cjs");
+
+const {
+  RECRUITMENT_PLATFORM_HOSTS: DIRECT_APPLICATION_HOSTS,
+  hostMatches,
+  isSafePublicHttpUrl,
+  safeFetch,
+} = urlSafety;
+
+// Every page fetched here can come from a website or an administrator, so it
+// goes through the shared guard: DNS checked, every redirect re-checked.
+function guardedFetch(url, fetchFn, init = {}) {
+  return safeFetch(url, { fetchFn, timeoutMs: SOURCE_PAGE_TIMEOUT_MS, ...init });
+}
 
 function cleanText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
-}
-
-function isPrivateIpv4(hostname) {
-  return (
-    /^127\./.test(hostname) ||
-    /^10\./.test(hostname) ||
-    /^192\.168\./.test(hostname) ||
-    /^169\.254\./.test(hostname) ||
-    /^172\.(?:1[6-9]|2\d|3[01])\./.test(hostname)
-  );
-}
-
-function isSafePublicHttpUrl(value) {
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    return (
-      ["http:", "https:"].includes(url.protocol) &&
-      !url.username &&
-      !url.password &&
-      host &&
-      host !== "localhost" &&
-      !host.endsWith(".localhost") &&
-      !host.endsWith(".local") &&
-      !host.endsWith(".internal") &&
-      !isPrivateIpv4(host)
-    );
-  } catch {
-    return false;
-  }
 }
 
 function normalizeCandidateUrl(value, pageUrl, { allowMailto = false } = {}) {
@@ -71,10 +45,7 @@ function normalizeCandidateUrl(value, pageUrl, { allowMailto = false } = {}) {
 }
 
 function isDirectApplicationHost(hostname) {
-  const host = String(hostname || "").toLowerCase().replace(/^www\./, "");
-  return DIRECT_APPLICATION_HOSTS.some(
-    (expected) => host === expected || host.endsWith("." + expected)
-  );
+  return hostMatches(hostname, DIRECT_APPLICATION_HOSTS);
 }
 
 function looksLikeApplicationUrl(value) {
@@ -371,7 +342,7 @@ async function fetchSourcePageMetadata(
   }
 
   try {
-    const response = await fetchFn(pageUrl, {
+    const response = await guardedFetch(pageUrl, fetchFn, {
       headers: {
         Accept: "text/html,application/xhtml+xml",
         "User-Agent": SCRAPER_USER_AGENT,
@@ -473,8 +444,7 @@ function renderedPage(result) {
 
 async function fetchPage(url, fetchFn, signal) {
   try {
-    const response = await fetchFn(url, {
-      redirect: "follow",
+    const response = await guardedFetch(url, fetchFn, {
       headers: {
         Accept: "text/html,application/xhtml+xml",
         "User-Agent": SCRAPER_USER_AGENT,
@@ -482,7 +452,7 @@ async function fetchPage(url, fetchFn, signal) {
       signal,
     });
     if (!response?.ok) return { ok: false, html: "", url };
-    const finalUrl = isSafePublicHttpUrl(response.url) ? response.url : url;
+    const finalUrl = response.finalUrl || url;
     return { ok: true, html: await response.text(), url: finalUrl };
   } catch {
     return { ok: false, html: "", url };

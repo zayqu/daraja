@@ -69,13 +69,14 @@ async function loadSourceSettings(prisma) {
   }
 }
 
-const PRIVATE_HOST =
-  /^(?:localhost|0\.0\.0\.0|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[?::1\]?$|.*\.local$|.*\.internal$)/i;
+// Text check here; the DNS and redirect checks run when the URL is fetched
+// (lib/url-safety.cjs safeFetch in the source readers).
+const { isSafePublicHttpUrl } = require("../../lib/url-safety.cjs");
 
 function httpsUrl(value) {
   try {
     const url = new URL(String(value || "").trim());
-    if (url.protocol !== "https:" || PRIVATE_HOST.test(url.hostname)) return null;
+    if (!isSafePublicHttpUrl(url.toString(), { httpsOnly: true })) return null;
     return url.toString();
   } catch {
     return null;

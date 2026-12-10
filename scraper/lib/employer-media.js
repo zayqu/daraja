@@ -4,37 +4,21 @@ const {
   extractSourceMedia,
   isSafePublicHttpUrl,
 } = require("./source-page");
+const urlSafety = require("../../lib/url-safety.cjs");
 
 const GOOGLE_SEARCH_URL = "https://www.google.com/search";
 const SEARCH_TIMEOUT_MS = 12000;
 const VERIFY_TIMEOUT_MS = 12000;
 
+// Never an employer's own website (shared host groups, lib/url-safety.cjs).
 const BLOCKED_DISCOVERY_HOSTS = [
-  "google.com",
-  "googleusercontent.com",
-  "facebook.com",
-  "instagram.com",
-  "linkedin.com",
-  "x.com",
-  "twitter.com",
-  "youtube.com",
-  "wikipedia.org",
-  "ajiraweb.com",
+  ...urlSafety.SEARCH_AND_SHORTENER_HOSTS,
+  ...urlSafety.SOCIAL_HOSTS,
+  ...urlSafety.REFERENCE_HOSTS,
+  ...urlSafety.JOB_BOARD_HOSTS,
+  ...urlSafety.RECRUITMENT_PLATFORM_HOSTS,
   "portal.ajira.go.tz",
   "ajira.daraja.co.tz",
-  "jobs.smartrecruiters.com",
-  "smartrecruiters.com",
-  "myworkdayjobs.com",
-  "workdayjobs.com",
-  "greenhouse.io",
-  "lever.co",
-  "taleo.net",
-  "oraclecloud.com",
-  "successfactors.com",
-  "indeed.com",
-  "glassdoor.com",
-  "brightermonday.co.ke",
-  "fuzu.com",
 ];
 
 const COMMON_EMPLOYER_TOKENS = new Set([
@@ -181,15 +165,15 @@ function parseGoogleOfficialSiteCandidates(html) {
 }
 
 async function fetchHtml(url, fetchFn, timeoutMs) {
-  const response = await fetchFn(url, {
-    redirect: "follow",
+  const response = await urlSafety.safeFetch(url, {
+    fetchFn,
+    timeoutMs: timeoutMs || VERIFY_TIMEOUT_MS,
     headers: {
       Accept: "text/html,application/xhtml+xml",
       "Accept-Language": "en",
       "User-Agent": SCRAPER_USER_AGENT,
     },
-    signal: AbortSignal.timeout(timeoutMs || VERIFY_TIMEOUT_MS),
-  });
+  }).catch(() => null);
 
   if (!response?.ok) return null;
   const contentType = response.headers?.get?.("content-type") || "";

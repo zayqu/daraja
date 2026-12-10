@@ -98,12 +98,12 @@ function feeSignal(text) {
   return null;
 }
 
-const MESSAGING_HOSTS = /^(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|t\.me|telegram\.me)$/i;
+const { MESSAGING_HOSTS, hostMatches } = require("../../lib/url-safety.cjs");
 
 function messagingOnlyApplication(job) {
   if (!job.applicationUrl) return false;
   try {
-    return MESSAGING_HOSTS.test(new URL(job.applicationUrl).hostname);
+    return hostMatches(new URL(job.applicationUrl).hostname, MESSAGING_HOSTS);
   } catch {
     return false;
   }

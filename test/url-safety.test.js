@@ -111,3 +111,30 @@ test("WhatsApp application links still count as messaging-only (held), not as un
   assert.equal(urlSafety.hostMatches("chat.whatsapp.com", urlSafety.MESSAGING_HOSTS), true);
   assert.equal(urlSafety.isSafePublicHttpUrl("https://wa.me/255700000000"), true);
 });
+
+test("DNS rebinding: the connection itself refuses private addresses (checked address = connected address)", async () => {
+  // guardedSocketLookup is the socket's resolver in production requests.
+  const lookupResult = await new Promise((resolve) =>
+    urlSafety.guardedSocketLookup("localhost", {}, (error, address) => resolve(error ? error.message : address))
+  );
+  assert.match(lookupResult, /private or reserved/);
+
+  // Even with the text pre-check bypassed, the request cannot reach a local service.
+  const http = require("node:http");
+  const server = http.createServer((request, response) => response.end("internal"));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await assert.rejects(
+      urlSafety.pinnedRequest(`http://localhost:${server.address().port}/`),
+      /private or reserved/
+    );
+  } finally {
+    server.close();
+  }
+
+  // Production requests (no substitute fetchFn) use the pinned client.
+  const source = readFileSync(path.join(__dirname, "..", "lib/url-safety.cjs"), "utf8");
+  assert.match(source, /const request = !fetchFn \|\| fetchFn === globalThis\.fetch \? pinnedRequest : fetchFn;/);
+  assert.match(source, /lookup: guardedSocketLookup/);
+  assert.match(source, /"Accept-Encoding"\] = "identity"/);
+});

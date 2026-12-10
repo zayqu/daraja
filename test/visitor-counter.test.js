@@ -43,9 +43,57 @@ test("traffic endpoint exposes aggregate public numbers without mutation", async
   const route = await read("app/api/visitors/route.js");
 
   assert.match(route, /export async function GET\(\)/);
-  assert.match(route, /prisma\.visitorCounter\.findUnique/);
-  assert.match(route, /select: metricSelect/);
+  assert.match(route, /visitorCounterStale\(\)\s*\?\s*await syncVisitorCounter\(prisma, period\)\s*:\s*visitorTotals\(period\)/);
   assert.match(route, /Cache-Control": "no-store"/);
+  // Neon compute: no database query per page view or footer read.
+  assert.doesNotMatch(route, /prisma\.visitorCounter\./);
+  assert.match(route, /queueVisit\(period, visit\);\s*scheduleVisitorSync\(prisma, period\);/);
+});
+
+test("visits are buffered and written with the counter read in one database visit", async () => {
+  const counter = await import("../lib/visitor-counter.js");
+  assert.equal(counter.VISITOR_FLUSH_MS, 15 * 60 * 1000);
+
+  const calls = [];
+  const stored = { "2026-12": { uniqueVisitors: 10, totalVisits: 20, newVisitors: 5, returningVisitors: 15, pageViews: 40 } };
+  let fail = false;
+  const client = {
+    visitorCounter: {
+      upsert: (args) => ({ kind: "upsert", args }),
+      findUnique: (args) => ({ kind: "read", args }),
+    },
+    async $transaction(operations) {
+      calls.push(operations.map((operation) => operation.kind));
+      if (fail) throw new Error("Neon suspended");
+      return operations.map((operation) => {
+        const { period } = operation.args.where;
+        if (operation.kind === "read") return stored[period] || null;
+        const row = (stored[period] ||= { uniqueVisitors: 0, totalVisits: 0, newVisitors: 0, returningVisitors: 0, pageViews: 0 });
+        for (const [metric, change] of Object.entries(operation.args.update)) row[metric] += change.increment;
+        return { period };
+      });
+    },
+  };
+
+  counter.queueVisit("2026-12", { pageViews: 1, totalVisits: 1, returningVisitors: 1 });
+  counter.queueVisit("2026-12", { pageViews: 1 });
+  assert.equal(calls.length, 0, "queueing never touches the database");
+  assert.equal(counter.visitorTotals("2026-12").pageViews, 2);
+
+  fail = true;
+  await assert.rejects(counter.syncVisitorCounter(client, "2026-12", 1_000));
+  assert.equal(counter.visitorTotals("2026-12").pageViews, 2, "a failed write keeps the visits");
+  assert.equal(counter.visitorCounterStale(1_000 + counter.VISITOR_FLUSH_MS), true);
+
+  fail = false;
+  const totals = await counter.syncVisitorCounter(client, "2026-12", 2_000);
+  assert.deepEqual(calls.at(-1), ["upsert", "read"], "one transaction: write then read");
+  assert.equal(totals.pageViews, 42);
+  assert.equal(totals.totalVisits, 21);
+  assert.equal(totals.returningVisitors, 16);
+  assert.equal(counter.pendingVisitPeriods(), 0);
+  assert.equal(counter.visitorCounterStale(2_000 + 60_000), false, "served from memory inside the window");
+  assert.equal(counter.visitorCounterStale(2_000 + counter.VISITOR_FLUSH_MS), true);
 });
 
 test("global tracker records route views across the site", async () => {

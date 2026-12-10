@@ -14,8 +14,9 @@ Each item ships as its own tested pull request; production changes need owner ap
 | Expiry (D-045) | 14-day listing for verified jobs without an official deadline | Released (#262) |
 | Cleanup | Evidence-backed title/employer and deadline corrections | Applied 9 Dec (156 field changes, audited); tooling #263/#265/#267 |
 | B | Neon compute savings, durable collection queue, monitoring split | Released (#264); savings not yet measurable (see Operations) |
-| Phase 2 audit | Application-wide hardcoding register (`docs/HARDCODING-REGISTER.md`) | Done 10 Dec, for Board review |
-| Phase 3 | Configuration-driven job collection: platform adapters, per-source config instead of source-ID code, shared URL-safety guard, employer directory on the existing `Employer` model (migration needs approval) | Next, after Board review of the register |
+| Phase 2 hotfix | Automatic publication follows source settings (D-046, #272); visitor counter batched, 3-hour database checks, Neon usage alert (#273); 3 normal scraper runs a day (#274); cPanel availability monitor | Released 10 Dec; seven-day measurement running |
+| Phase 2 audit | Application-wide hardcoding register (`docs/HARDCODING-REGISTER.md`, 27 findings) | Accepted and merged 10 Dec (#271) |
+| Phase 3 | Configuration-driven job collection: reuse the source catalogue and database overrides, reusable platform adapters, consolidated source lists, remove source-specific rules from shared logic, URL-safety gate (DNS and redirects) before any administrator-configured URL, employer directory on the existing `Employer` model (migration needs approval). Also: Fursa leads located and verified at the employer's own advert; adaptive collection scheduling (hour-of-week activity bucket, weekly recommendation within 3 runs a day, fixed times as fallback) | Next (authorized direction) |
 | C | Provider-independent Advertising Manager (below), including register items HC-01..03. Monetag switched off 3 Dec for security | Paused |
 | D | AI-assisted extraction and verification: evidence-backed suggestions only, free tier, strict limits, no fabricated facts | Paused |
 | E | Form quality, security and usability (below), plus HC-15, HC-25, HC-26 and an admin "Return to review" action on the existing moderation route | Paused |
@@ -25,8 +26,9 @@ Each item ships as its own tested pull request; production changes need owner ap
 
 ### Operations under monitoring (10 December 2026)
 
-- Neon free plan: 100 compute-hours per project per month; at the limit Neon suspends the compute until the next billing period (database connections fail). Usage 32.19 by 10 Dec, about 3.3 a day: on course for roughly 100-104. Escalated to the owner; options recorded in PROGRESS.md. Seven-day measurement continues; no savings claimed.
-- GitHub scheduling: scheduled runs are delayed or dropped. The watchdog now starts a skipped scraper run, but the watchdog itself depends on GitHub scheduling. cPanel cron evaluated as an alternative (PROGRESS.md); not implemented.
+- Neon free plan: 100 compute-hours a month; at the limit the database is suspended until the next month. 33.04 used by 10 Dec 13:37 UTC; projected about 106 before the 10 Dec changes. Target about 80 a month. Daily usage check (`neon-usage.yml`) alerts at 80, 90 and a projected overrun once the owner adds `NEON_API_KEY`. Seven-day measurement running; no savings claimed yet. Paid plan only with separate approval.
+- Scraper: 3 normal runs a day (06:30, 12:30, 19:30 Tanzania); the watchdog starts at most one catch-up per missed time. Measure freshness, successful runs, failures and catch-ups.
+- Monitoring: GitHub watchdog (release, availability every 30 minutes, database pages every 3 hours) plus the cPanel availability monitor every 10 minutes (no database, one email on failure and one on recovery).
 - Unresolved vacancies stay in review; unavailable adverts are not re-investigated without new evidence.
 
 ### Batch C - Provider-independent Advertising Manager (not implemented yet)

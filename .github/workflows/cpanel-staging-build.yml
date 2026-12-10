@@ -26,7 +26,8 @@ concurrency:
 
 jobs:
   validate-build-publish:
-    runs-on: ubuntu-latest
+    # Match the scraper's supported Playwright/Chromium runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       DATABASE_URL: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && secrets.DATABASE_URL || 'postgresql://127.0.0.1:5432/daraja_ci_unavailable' }}
@@ -95,7 +96,8 @@ jobs:
 
       - name: Smoke-test self-contained cPanel runtime
         run: |
-          PORT=3100 HOSTNAME=127.0.0.1 node cpanel-bundle/server.js > /tmp/daraja-cpanel-runtime.log 2>&1 &
+          npx playwright install --with-deps chromium
+          AUTH_SECRET=daraja-ci-font-smoke-only AUTH_TRUST_HOST=true PORT=3100 HOSTNAME=127.0.0.1 node cpanel-bundle/server.js > /tmp/daraja-cpanel-runtime.log 2>&1 &
           runtime_pid=$!
           trap 'kill "$runtime_pid" 2>/dev/null || true' EXIT
           ready=0
@@ -112,6 +114,7 @@ jobs:
             cat /tmp/daraja-cpanel-runtime.log
             exit 1
           fi
+          node scripts/check-ui-fonts.cjs http://127.0.0.1:3100
 
       - name: Package cPanel bundle
         run: |

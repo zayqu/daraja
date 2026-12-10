@@ -2,6 +2,15 @@
 
 Last updated: 10 December 2026
 
+## 10 December 2026: urgent shared-font repair
+
+- Confirmed on the live admin and public app: the HTML used Inter variable class `__variable_385252`, while its linked font stylesheet defined `__variable_43b1a5`. The shared font variable was therefore unset; the invalid variable also invalidated the heading stack. The app visibly rendered Times New Roman. Source-only typography tests had passed despite this built-asset mismatch.
+- `app/layout.js` now binds the font loaders' exported `style.fontFamily` values directly to the existing root CSS variables. Generated variable class names are no longer a dependency. The approved Inter / Plus Jakarta Sans families, shared tokens, weights and self-hosted font assets are retained. Token defaults now remain valid if a loader variable is absent.
+- The existing release smoke step now runs `scripts/check-ui-fonts.cjs` against the packaged runtime: actual body, heading and control families plus downloaded font faces, at 390 and 1440 pixels in light and dark. The build runner is pinned to Ubuntu 24.04, matching the scraper's supported Playwright runtime. This gate must pass before release publication.
+- Local checks: 568/568 tests, ESLint, Prisma schema validation, production webpack build and diff checks passed. Local Chromium installation is unavailable through this workspace's network; the rendered check runs on GitHub before merge. Production verification is pending.
+- Publication investigation: #272 is already live; its existing tests pass, including eligible automatic publication, re-evaluation of scraper-held vacancies, fresh reasons, and preservation of human moderation. A verified source still does not waive individual evidence/deadline/originality checks. No publication rules or production job records changed in this font repair.
+- Failed draft #277 scraper run `48583495250`: Fursa and AjiraWeb returned HTTP 415; ten other source results were preserved. Both feeds returned valid RSS/HTTP 200 on a later read-only probe using the existing scraper headers. That does not establish recovery on GitHub or prove the draft guard safe; #277 remains separate and unmerged.
+
 ## Release #258 deployed (4 December 2026)
 
 - Pre-checks on cPanel (read-only): crontab saved to `~/release-checks/crontab-before-258.txt` (both MZH lines present, plus Studio cron, process monitor, nproc guard, THA health import); disk 885 GB free (88% of shared volume); previous runtime kept as `runtime.previous`; no stray Daraja processes; load normal for the host.

@@ -1,7 +1,7 @@
 :root {
   /* Typography */
-  --font-daraja: var(--font-inter), Arial, Helvetica, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-daraja);
+  --font-daraja: var(--font-inter, Arial), Helvetica, sans-serif;
+  --font-display: var(--font-jakarta, var(--font-daraja));
 
   /* Brand */
   --color-navy: #1b2a3f;

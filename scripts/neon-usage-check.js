@@ -61,6 +61,20 @@ function message(result) {
   return { annotation: "notice", text: summary };
 }
 
+// Notify once per escalation (Board: no repeated identical notifications).
+// The last level of the billing period is kept between runs in a small state
+// file (restored by actions/cache); the run fails, and GitHub emails, only when
+// the level is higher than last time. Every run still writes the summary.
+const LEVEL_RANK = { ok: 0, projected: 1, alert: 2, urgent: 3 };
+
+function shouldNotify(level, previous) {
+  return (LEVEL_RANK[level] || 0) > (LEVEL_RANK[previous] || 0);
+}
+
+function stateFile(dir, periodStart) {
+  return require("node:path").join(dir, `level-${String(periodStart).slice(0, 7)}`);
+}
+
 async function main() {
   const key = process.env.NEON_API_KEY;
   const projectId = process.env.NEON_PROJECT_ID;
@@ -78,12 +92,24 @@ async function main() {
     alert: process.env.NEON_CU_HOURS_ALERT,
     urgent: process.env.NEON_CU_HOURS_URGENT,
   });
-  const { annotation, text } = message(result);
-  console.log(`::${annotation}::${text}`);
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+  const fs = require("node:fs");
+  const dir = process.env.NEON_USAGE_STATE_DIR || ".neon-usage";
+  const file = stateFile(dir, project.consumption_period_start);
+  let previous = "ok";
+  try {
+    previous = fs.readFileSync(file, "utf8").trim() || "ok";
+  } catch {
+    // First run of the billing period.
   }
-  if (result.level !== "ok") process.exitCode = 1;
+  const notify = shouldNotify(result.level, previous);
+  const { annotation, text } = message(result);
+  console.log(`::${notify ? annotation : "notice"}::${text}${notify ? "" : ` (already reported: ${previous})`}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
+  }
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, LEVEL_RANK[result.level] > LEVEL_RANK[previous] ? result.level : previous);
+  if (notify) process.exitCode = 1;
 }
 
 if (require.main === module) {
@@ -93,4 +119,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { assessUsage, message };
+module.exports = { assessUsage, message, shouldNotify, stateFile };

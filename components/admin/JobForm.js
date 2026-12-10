@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import styles from "@/components/dashboard/dashboard.module.css";
+import { hasInternalReviewText } from "@/lib/job-text";
 
 const TYPES = [
   ["", "Not stated"],
@@ -148,8 +149,12 @@ export default function JobForm({ job = null, categories }) {
         )}
         <div className={`${styles.field} ${styles.full}`}>
           <label htmlFor="job-description">Description</label>
-          <textarea id="job-description" className={styles.textarea} value={values.description} onChange={set("description")} maxLength={20000} required />
-          <p className={styles.help}>Put each heading and each requirement on its own line; Daraja formats it into sections.</p>
+          <textarea id="job-description" aria-describedby="job-description-help" className={styles.textarea} value={values.description} onChange={set("description")} maxLength={20000} required />
+          <p id="job-description-help" className={styles.help}>
+            {hasInternalReviewText(values.description)
+              ? "Replace this placeholder with the employer's verified duties, requirements and application instructions, then save."
+              : "Put each heading and each requirement on its own line; Daraja formats it into sections."}
+          </p>
         </div>
         {!editing ? (
           <div className={`${styles.field} ${styles.full}`}>

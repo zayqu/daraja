@@ -9,6 +9,7 @@ import { applicationFields, deadlineInputValue } from "@/lib/admin-job-input";
 import { getCategoryNames } from "@/lib/public-jobs";
 import prisma from "@/lib/prisma";
 import { viewTotalsByJob } from "@/lib/job-views";
+import { hasInternalReviewText } from "@/lib/job-text";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,8 @@ export default async function AdminEditJobPage({ params, searchParams }) {
             source: job.source,
             sourceUrl: job.sourceUrl || "",
             applicationUrl: (job.applicationUrl || "").replace(/^mailto:/, ""),
+            needsDescription: hasInternalReviewText(job.description),
+            editUrl: "#job-description",
           },
           tone: "primary",
         }]

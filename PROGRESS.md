@@ -2,6 +2,14 @@
 
 Last updated: 10 December 2026
 
+## 10 December 2026: discovery review workflow implementation
+
+- Reproduced the reported error on `Teacher: English as an Additional Language (EAL)` (`cmxhl1a570004e83qv7evkonz`, Fursa). Its saved description was only the discovery note. The server correctly refused publication, but the list and detail page offered the full publishing checklist before revealing that missing content.
+- The jobs list and detail page now use the existing `hasInternalReviewText` rule to offer **Complete description**, linking directly to the existing editor field. The overview queue gives the same next action and disables its source-confirmation and publication controls for a placeholder. The description field explains what to add and is linked to its help text for assistive technology. No new route, dependency, schema, publication exception or competing content rule.
+- Local validation: 37 focused publication/privacy checks and all 584 repository tests passed, as did ESLint, Prisma validation, the production webpack build and the diff check. See the associated pull request for CI, deployment and live behavior verification.
+- Opened the employer's own careers site and its current notice **5103BR**, job ID **2304117**. It names Aga Khan Education Service in Tanzania, gives the duties/requirements and a **20 December 2026** closing date, and offers Apply. A verified original summary is prepared for the affected job; save/publication must follow the live workflow check. Official evidence: `https://krb-xjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=30025&siteid=5750&PageType=JobDetails&jobid=2304117`.
+- Baseline includes the already merged Phase 3.1/3.2/3.3 slice 1 changes (#277/#280/#281). This is the urgent admin workflow correction, not a replacement for planned Phase 3.5 employer verification of discovery leads.
+
 ## 10 December 2026: urgent shared-font repair
 
 - Confirmed on the live admin and public app: the HTML used Inter variable class `__variable_385252`, while its linked font stylesheet defined `__variable_43b1a5`. The shared font variable was therefore unset; the invalid variable also invalidated the heading stack. The app visibly rendered Times New Roman. Source-only typography tests had passed despite this built-asset mismatch.
@@ -10,7 +18,7 @@ Last updated: 10 December 2026
 - Validation completed: 568/568 tests, ESLint, Prisma schema validation, production webpack build and diff checks passed locally. The actual packaged runtime passed all four rendered font checks in [PR CI](https://github.com/zayqu/daraja/actions/runs/48588504871), including real font-file loading and no horizontal overflow. The [production release run](https://github.com/zayqu/daraja/actions/runs/48589169284) also passed after #278 merged.
 - Deployed #278, commit `3f11913888f720ef041f14e74d6ad5177f279a96`, with the canonical command in `ops/cpanel/README-auto-deploy.md` at 16:17:53 UTC (19:17:53 Tanzania). Live release marker matched. Browser inspection on the public homepage and admin confirmed Inter body/controls and Plus Jakarta Sans headings; the rendered homepage was checked visually. Home, jobs and sign-in returned HTTP 200. `runtime.previous` is present. Before/after crontab files in `~/release-checks/crontab-{before,after}-font-fix-20261210.txt` were byte-identical. Post-deploy account processes: 5; available host memory about 63 GB, /home 74% used. No cron line was edited.
 - Publication investigation: #272 is already live; its existing tests pass, including eligible automatic publication, re-evaluation of scraper-held vacancies, fresh reasons, and preservation of human moderation. A verified source still does not waive individual evidence/deadline/originality checks. No publication rules or production job records changed in this font repair.
-- Failed draft #277 scraper run `48583495250`: Fursa and AjiraWeb returned HTTP 415; ten other source results were preserved. Both feeds returned valid RSS/HTTP 200 on a later read-only probe using the existing scraper headers. That does not establish recovery on GitHub or prove the draft guard safe; #277 remains separate and unmerged.
+- Earlier draft #277 scraper run `48583495250`: Fursa and AjiraWeb returned HTTP 415; ten other source results were preserved. Both feeds returned valid RSS/HTTP 200 on a later read-only probe using the existing scraper headers. At the end of the font task #277 was still unmerged; it has since been merged and its later progress is recorded below.
 
 ### 10 December 2026: five held CRDB vacancies verified and published
 
@@ -27,7 +35,7 @@ The urgent review work found five CRDB vacancies held because the machine-format
 - Verified all five admin statuses as Live and all five public pages in the signed-in browser, including the new summaries and correct closing dates. CRDB's active review queue is now **0**; the refreshed public homepage shows **46** open vacancies (41 before these publications). Public command-line probes encountered hosting Bot Verification, so HTTP 200 alone was not accepted as evidence; normal browser pages were checked instead.
 - Existing moderation routes wrote the normal publication audit events. Saved editorial content is marked as administrator-edited and will not be overwritten by the next scrape. The 18 December security advert's alternative practical-experience route is explicitly preserved in its summary.
 - Small follow-up, not a blocker for this release: that security vacancy still has an inherited structured experience badge saying five years or more, although its original advert also accepts a strong practical foundation. The admin form does not expose that structured field. Correct it through the existing ingestion/editor owner in a focused follow-up; do not weaken the authenticity checks or rework the shipped font repair.
-- Other source queues were not bulk-published. Discovery leads still require original employer evidence; the separate Phase 3 draft #277 remains unmerged.
+- Other source queues were not bulk-published. Discovery leads still require original employer evidence. Phase 3 was handled separately after this font/publication task.
 
 ## Release #258 deployed (4 December 2026)
 

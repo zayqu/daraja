@@ -4,6 +4,11 @@ import { protectMutation } from "@/lib/request-security";
 import {
   currentVisitorPeriod,
   isLikelyBot,
+  queueVisit,
+  scheduleVisitorSync,
+  syncVisitorCounter,
+  visitorCounterStale,
+  visitorTotals,
   VISITOR_PERIOD_COOKIE,
   VISITOR_SEEN_COOKIE,
   VISITOR_SESSION_COOKIE,
@@ -13,30 +18,24 @@ const PERIOD_COOKIE_MAX_AGE = 35 * 24 * 60 * 60;
 const SEEN_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
 const SESSION_COOKIE_MAX_AGE = 30 * 60;
 
-const metricSelect = {
-  totalVisits: true,
-  newVisitors: true,
-  returningVisitors: true,
-  pageViews: true,
-};
-
 
 export async function GET() {
   const period = currentVisitorPeriod();
 
   try {
-    const record = await prisma.visitorCounter.findUnique({
-      where: { period },
-      select: metricSelect,
-    });
+    // Served from memory; the database is visited at most every 15 minutes
+    // (lib/visitor-counter.js), together with the buffered visits.
+    const record = visitorCounterStale()
+      ? await syncVisitorCounter(prisma, period)
+      : visitorTotals(period);
 
     return NextResponse.json(
       {
         period,
-        totalVisits: record?.totalVisits || 0,
-        newVisitors: record?.newVisitors || 0,
-        returningVisitors: record?.returningVisitors || 0,
-        pageViews: record?.pageViews || 0,
+        totalVisits: record.totalVisits,
+        newVisitors: record.newVisitors,
+        returningVisitors: record.returningVisitors,
+        pageViews: record.pageViews,
       },
       { headers: { "Cache-Control": "no-store" } }
     );
@@ -76,8 +75,7 @@ export async function POST(request) {
   const isNewVisitor = isNewVisit && !seenBefore;
   const isReturningVisitor = isNewVisit && seenBefore;
 
-  const create = {
-    period,
+  const visit = {
     uniqueVisitors: countedThisMonth ? 0 : 1,
     totalVisits: isNewVisit ? 1 : 0,
     newVisitors: isNewVisitor ? 1 : 0,
@@ -85,28 +83,13 @@ export async function POST(request) {
     pageViews: 1,
   };
 
-  const update = {
-    pageViews: { increment: 1 },
-    ...(isNewVisit ? { totalVisits: { increment: 1 } } : {}),
-    ...(!countedThisMonth
-      ? { uniqueVisitors: { increment: 1 } }
-      : {}),
-    ...(isNewVisitor ? { newVisitors: { increment: 1 } } : {}),
-    ...(isReturningVisitor
-      ? { returningVisitors: { increment: 1 } }
-      : {}),
-  };
-
   try {
-    const record = await prisma.visitorCounter.upsert({
-      where: { period },
-      create,
-      update,
-      select: metricSelect,
-    });
+    // Buffered: a page view never wakes the database (lib/visitor-counter.js).
+    queueVisit(period, visit);
+    scheduleVisitorSync(prisma, period);
 
     const response = NextResponse.json(
-      { counted: true, period, ...record },
+      { counted: true, period },
       { headers: { "Cache-Control": "no-store" } }
     );
 

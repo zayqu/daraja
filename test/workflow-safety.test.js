@@ -83,7 +83,14 @@ test("watchdog checks the app every 30 minutes without waking the database", () 
   assert.match(watchdog, /\/api\/health\/release/);
   const sites = watchdog.split("- name: Sites respond (no database query)")[1].split("- name:")[0];
   assert.doesNotMatch(sites, /"\$AJIRA_ORIGIN\/"|career-guides/, "no database-backed page in the 30-minute check");
-  assert.match(watchdog, /Database-backed pages respond \(hourly\)\n\s+if: github\.event\.schedule != '37 \* \* \* \*'/);
+  // Database-backed checks only every 3 hours (Board, 10 Dec 2026).
+  assert.match(watchdog, /SCHEDULE:-\}" == "37 \* \* \* \*" \]\] && \(\( 10#\$hour % 3 == 0 \)\)/);
+  for (const step of ["Database-backed pages respond (every 3 hours)", "AdSense meta tag stays on Ajira (every 3 hours)"]) {
+    const body = watchdog.split(`- name: ${step}`)[1].split("- name:")[0];
+    assert.match(body, /if: steps\.due\.outputs\.database == 'true'/, step);
+  }
+  const unconditional = watchdog.split("- name: AdSense publisher line stays in ads.txt")[1].split("- name:")[0];
+  assert.doesNotMatch(unconditional, /AJIRA_ORIGIN/, "ads.txt check stays database-free");
   assert.match(readFileSync(join(__dirname, "..", "lib/features.js"), "utf8"), /const TTL_MS = 10 \* 60_000;/);
 });
 

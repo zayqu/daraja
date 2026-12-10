@@ -1,0 +1,39 @@
+name: Neon compute usage
+
+# Daily check of this month's Neon compute use against the free allowance
+# (Board, 10 Dec 2026). It reads the Neon project API only, which never wakes
+# the database, and fails (GitHub emails the owner) at 80 CU-hours, at 90
+# (urgent), or when the month is on course to pass 100. Needs the repository
+# secret NEON_API_KEY and variable NEON_PROJECT_ID; without them it is skipped.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neon-usage
+  cancel-in-progress: true
+
+jobs:
+  check-usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_CU_HOURS_ALLOWANCE: "100"
+      NEON_CU_HOURS_ALERT: "80"
+      NEON_CU_HOURS_URGENT: "90"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/neon-usage-check.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Compare this month's compute use with the allowance
+        run: node scripts/neon-usage-check.js

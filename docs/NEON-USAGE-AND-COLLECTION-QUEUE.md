@@ -38,3 +38,28 @@ Backup note: the free plan keeps 6 hours of history (point-in-time restore). For
 | Another free Postgres host | Free tiers have their own sleep/size limits | Data migration and new credentials; same class of risk as Neon free. |
 
 Recommendation: keep Neon free with these changes and the watchdog change; revisit only if usage stays above 2.5 CU-hours a day.
+
+## Update, 10 December 2026 (Board P1: Neon continuity)
+
+**Measured.** Neon project API (read in the console session, which does not wake the database): 32.62 CU-hours from 1 December to 10 December 11:50 UTC. That is 3.44 CU-hours a day, with the database awake about 13.6 hours a day. The month is on course for **about 106 CU-hours**, above the 100 allowance; at this rate the database would be suspended around 29 December. Batch B (3 December) did not change the daily rate much, so the largest remaining sources had to be found.
+
+**Wake-up sources, largest first (from the code and the run history).**
+
+| Source | How it wakes the database | Size | Change |
+|---|---|---|---|
+| Site-wide visitor tracker (`TrafficTracker`) and footer numbers (`TrafficNumbers`) | Every human page view wrote the visitor counter, and the footer read it, with no cache. Public pages themselves come from 5-minute caches, so this was often the only query keeping the database awake. | Largest: every visitor, all day | Buffered like job views: visits counted in memory and written together with the counter read in one database visit at most every 15 minutes per server process. A restart can lose up to one window of visits. |
+| Watchdog database pages | Home page and career guides every hour, 24 times a day; at night each is a separate wake-up of at least 5 minutes | Up to about 2 hours awake a day (0.5 CU-hours) | Every 3 hours, on the :37 run of hours 00, 03 ... 21 UTC, 20 minutes after the scraper's scheduled start so it usually finds the database awake. App availability (`/api/health/release`, daraja.co.tz, ads.txt) stays every 30 minutes and never touches the database. |
+| Scraper | 7 scheduled runs of 4-5 minutes, plus one per merge to master | About 10 minutes awake per run, about 1.2 hours a day | Unchanged (see below) |
+| Settings, sessions, public pages | Settings reload every 10 minutes; logged-in sessions are checked in the database; job lists, job pages and home statistics cached 5 minutes | Follows real traffic | Unchanged: these serve real users and already use the existing caches |
+
+**Scraper 7 or 5 runs.** Not justified by the measurements: two fewer runs save about 20 minutes awake a day (about 2.5 CU-hours a month) and delay new vacancies by up to 6 hours. Keep 7. Revisit only if the month still projects over 90 after the changes above have run for a week.
+
+**Alerts (80 / 90 CU-hours).** `.github/workflows/neon-usage.yml` runs daily at 04:23 UTC (07:23 Tanzania). It reads `compute_time_seconds` from the Neon project API (works on the free plan; the consumption-history API does not) and fails, so GitHub emails the owner, when use reaches 80 (ALERT), 90 (URGENT) or is on course to pass 100. It does not connect to the database. To switch it on, the owner creates a Neon API key (Neon console > Account settings > API keys; free) and adds it as the repository secret `NEON_API_KEY`, and adds the repository variable `NEON_PROJECT_ID` = the project id shown in the Neon console. Until then the workflow only prints that it is skipped.
+
+**Emergency fallback (needs separate approval; nothing bought).** If the urgent alert fires, or the database is suspended (error 53000, "exceeded the compute time quota"):
+
+1. The scraper keeps collecting into its offline queue (above) and replays when the database is back; the public site shows errors for database pages until then.
+2. Cheapest immediate restore: upgrade the Neon organisation to the Launch plan in the Neon console (Billing). No migration, no new connection string. Compute is billed per use at $0.106 per CU-hour; at this month's rate (about 105 CU-hours) the compute is about $11 for a full month, plus storage. Check the current Launch price and any minimum on Neon's pricing page before approving. Downgrade to Free again at the start of the next month if usage is back under target.
+3. After the month, compare the daily rate with the 2.6 CU-hours a day target (80 a month).
+
+Target: about 80 CU-hours a month, i.e. under 2.6 CU-hours or about 10.3 hours awake a day.

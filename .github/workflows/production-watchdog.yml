@@ -37,22 +37,29 @@ jobs:
       STALE_AFTER_MINUTES: "45"
     steps:
       # GitHub delays or drops scheduled runs (Dec 2026: the scraper ran 2-3
-      # times a day instead of 7). If no scraper run started in the last
-      # 200 minutes during collection hours, start one. Its own concurrency
-      # group stops overlaps; it never runs at night.
-      - name: Start the scraper if its scheduled run was skipped
+      # times a day instead of 7). For each normal collection time (Tanzania
+      # time, repository variable SCRAPER_RUN_TIMES, default 06:30,12:30,19:30,
+      # at most 3 a day) start ONE catch-up run if no scraper run started
+      # within 45 minutes of it. Never more runs than collection times; a
+      # missed time is not caught up once the next one has passed. No
+      # database access (scripts/scraper-catch-up.js).
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/scraper-catch-up.js
+          sparse-checkout-cone-mode: false
+
+      - name: Start one catch-up scraper run if a collection time was skipped
         if: always()
+        env:
+          SCRAPER_RUN_TIMES: ${{ vars.SCRAPER_RUN_TIMES }}
         run: |
           set -euo pipefail
-          hour=$(date -u +%H)
-          if (( 10#$hour < 3 || 10#$hour > 21 )); then echo "Outside collection hours."; exit 0; fi
           last="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow job-source-scrapers.yml --limit 1 --json createdAt --jq '.[0].createdAt // empty')"
-          age=999
-          if [[ -n "$last" ]]; then age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 60 )); fi
-          echo "Last scraper run started ${age} minutes ago."
-          if (( age > 200 )); then
-            gh workflow run job-source-scrapers.yml --repo "$GITHUB_REPOSITORY" --ref master
-            echo "::notice::Started the scraper (last run ${age} minutes ago)."
+          decision="$(node scripts/scraper-catch-up.js "$last")"
+          echo "Last scraper run: ${last:-none}. Decision: $decision"
+          if [[ "$decision" == start* ]]; then
+            gh workflow run job-source-scrapers.yml --repo "$GITHUB_REPOSITORY" --ref master -f reason=catch-up
+            echo "::notice::Started a catch-up scraper run for the collection time ${decision#start }."
           fi
 
       - name: Ajira runs the latest published release

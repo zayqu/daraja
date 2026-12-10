@@ -1,10 +1,13 @@
 name: Daraja Job Scrapers
+# The run title says why it ran: schedule, push, manual or catch-up.
+run-name: Daraja Job Scrapers (${{ github.event_name == 'workflow_dispatch' && inputs.reason || github.event_name }})
 
 on:
   schedule:
-    # Every 3 hours from 06:17 to 00:17 Tanzania time (7 runs a day). Hourly
-    # runs kept the free Neon database awake and used up its monthly compute.
-    - cron: "17 3-21/3 * * *"
+    # Normal collection 3 times a day (Board, 10 Dec 2026): 06:30, 12:30 and
+    # 19:30 Tanzania time (UTC+3). Initial defaults: keep the repository
+    # variable SCRAPER_RUN_TIMES (watchdog catch-up) on the same times.
+    - cron: "30 3,9,16 * * *"
   push:
     branches:
       - master
@@ -13,6 +16,13 @@ on:
       - ".github/workflows/job-source-scrapers.yml"
   workflow_dispatch:
     inputs:
+      reason:
+        description: "Why this run: manual, or catch-up (started by the watchdog)"
+        type: choice
+        default: manual
+        options:
+          - manual
+          - catch-up
       simulate_database_outage:
         description: "Test only: point the run at an unreachable database so vacancies are queued, nothing is written"
         type: boolean
@@ -21,9 +31,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time. A run that starts while another is running waits; at
+# most one waits, so a burst of triggers never stacks up runs.
 concurrency:
   group: job-source-scrapers-v3
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   scrape:

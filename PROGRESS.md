@@ -1646,3 +1646,23 @@ Adaptive collection scheduling (Board item 4), checked against existing data:
 - Correction to the register: the production server did fetch administrator-entered URLs through the Test action, so HC-09 was a real path (admin-only). Fixed by 3.1.
 - DNS rebinding closed at the request boundary (Board condition before merge): real requests are made with node:http(s) and a guarded socket `lookup`, so the address that is checked is the address the connection uses. Bodies are read uncompressed and capped at 5 MB. Test doubles keep the pre-check.
 - Tests: guard tests (address ranges, DNS, redirect chain to a metadata address blocked before it is fetched, hop limit, size limit, a request to a local service refused at connection time), plus a test DNS helper so no test depends on real DNS. 577/577; build OK.
+
+### 10 December 2026: Phase 3.1 released and verified; Phase 3.2 built
+
+Phase 3.1 (#277, `b225c33`), owner-approved:
+- Before merging: real requests now run through a pinned client. The checked address is the connected address, which closes DNS rebinding. A request to a local service is refused at connection time (test).
+- A manual scraper run on the branch returned Fursa and AjiraWeb HTTP 415 and ReliefWeb 406. A run of the old code minutes later was clean. The same new code re-run on another runner was clean (Fursa 30, AjiraWeb 12, ReliefWeb 2, CRDB 9, Ajira 13; Career Options read 80 links in about 100 seconds). AjiraWeb's code did not change, so these were runner refusals, not a regression. On the server, the pinned client read the Career Options jobs page (2 MB) and the Fursa feed (200).
+- Deploy: live `b225c33`; pages 200 (/, /jobs, /career-guides, /auth/signin, /sitemap.xml); crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; cPanel monitor ok.
+- Source testing in production: the Empower Tanzania Test checked 28 links through the guard (0 jobs, as in scheduled runs). Career Options' Test stopped at the existing 45-second limit; its full run takes 84-100 seconds, before and after this change.
+- Application destinations: the apply route still sends candidates to employer destinations (CRDB sign-in pages, NIC mailto addresses checked).
+- Neon: 33.66 CU-hours at 17:17 UTC (33.04 at 13:37). The interval includes three extra scraper runs, two deploys and verification, so it is not a measure of the savings. The projection is still above 100; the daily check reports each rise once.
+
+Phase 3.2 (in review): source-specific collection rules moved from code into catalogue `collection` settings (HC-06), with tests proving the same behaviour:
+- `authoritativeSnapshot`: the same 10 sources;
+- `sourceIdAliases`: Standard Bank adopts earlier AjiraWeb copies, NMB its legacy ID;
+- `applicationResolverHosts`: Ajira portal and NMB careers for the apply route;
+- `searchEmployerWebsite: false` for Ajira, whose employers are public bodies;
+- Ajira precedence 2.
+New: `deniedStatuses` per source (ReliefWeb 406, Fursa and AjiraWeb 415). A refusal keeps the last known vacancies and warns instead of failing the whole run. Admins cannot set these from `/admin/sources`. Left as they are: the audited one-off cleanup tool and the Ajira quick guide, which checks the government host, not a source ID.
+
+Additional Board requirements (10 Dec) mapped to Phase 3: discovery and verification notes kept out of descriptions, automatic search for the employer's own advert, reconsidering existing leads (3.5); informal application channels with proportionate checks (3.5b); coverage of every work level (3.4); adaptive scheduling within 3 runs a day (3.7). Future opportunity types stay documented under D-047 only.

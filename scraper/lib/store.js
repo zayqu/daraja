@@ -136,6 +136,8 @@ const EXISTING_SELECT = {
   source: true,
   moderationStatus: true,
   moderatedById: true,
+  moderatedAt: true,
+  moderationNote: true,
   adminEditedAt: true,
 };
 
@@ -217,15 +219,25 @@ function moderationData(decision, existing) {
       moderationNote: decision.note,
     };
   }
+  // A person's decision (admin action, owner vacancy or audited fix) always
+  // records moderatedAt; the scraper never does. Those records are not
+  // re-decided by a later scrape.
   const automatic =
     !existing.moderatedById &&
+    !existing.moderatedAt &&
     (existing.moderationStatus === "PUBLISHED" ||
       existing.moderationStatus === "PENDING_REVIEW");
-  if (automatic && decision.status !== existing.moderationStatus) {
+  if (!automatic) return {};
+  if (decision.status !== existing.moderationStatus) {
     return {
       moderationStatus: decision.status,
       moderationNote: decision.note,
     };
+  }
+  // Same status, new reasons: keep the review note current so admins see why
+  // a vacancy is still held (not a reason from an older source setting).
+  if ((decision.note || null) !== (existing.moderationNote || null)) {
+    return { moderationNote: decision.note };
   }
   return {};
 }

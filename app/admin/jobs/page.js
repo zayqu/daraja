@@ -5,6 +5,7 @@ import styles from "@/components/dashboard/dashboard.module.css";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { getCategoryNames } from "@/lib/public-jobs";
 import prisma from "@/lib/prisma";
+import { closedJobsWhere, reviewQueueWhere } from "@/lib/admin-queue";
 import sourceSettingsModule from "@/scraper/lib/source-settings";
 
 const { getSourceCatalog } = sourceSettingsModule;
@@ -25,8 +26,9 @@ const STATUS_FILTERS = [
 
 function statusWhere(status) {
   if (status === "live") return { moderationStatus: "PUBLISHED", active: true };
-  if (status === "closed") return { moderationStatus: "PUBLISHED", active: false };
-  if (["PENDING_REVIEW", "REJECTED", "ARCHIVED", "DRAFT"].includes(status)) return { moderationStatus: status };
+  if (status === "closed") return closedJobsWhere();
+  if (status === "PENDING_REVIEW") return reviewQueueWhere();
+  if (["REJECTED", "ARCHIVED", "DRAFT"].includes(status)) return { moderationStatus: status };
   return {};
 }
 

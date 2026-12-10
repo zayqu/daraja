@@ -59,15 +59,15 @@ test("editorial text is distinct, factual, and consistently structured", () => {
   assert.ok(result.length > verified.description.length);
   assert.doesNotMatch(result, /salary|degree required/i);
 });
-test("eligible jobs get an editorial description and retain application provenance", () => {
+test("eligible jobs get an editorial description, keep provenance and are not held (D-046)", () => {
   const batch = prepareVerifiedVacancies([verified], now);
-  assert.equal(batch.held.length, 1);
-  assert.match(batch.jobs[0].reviewReasons.join(" "), /editorial draft requires human/);
+  assert.equal(batch.held.length, 0);
+  assert.equal(batch.jobs[0].reviewReasons, undefined);
   assert.notEqual(batch.jobs[0].description, verified.description);
+  assert.match(batch.jobs[0].description, /From the official notice/);
   assert.equal(batch.jobs[0].sourceUrl, verified.sourceUrl);
   assert.equal(batch.jobs[0].applicationUrl, verified.applicationUrl);
 });
-
 
 test("ISO date-only closing dates remain open through the advertised date", () => {
   const { parseDeadline } = require("../scraper/lib/jobs");
@@ -140,7 +140,7 @@ test("application instructions appear only when the employer provides them", () 
 });
 
 
-test("lexically different formatting never bypasses editorial approval", () => {
+test("eligible low-overlap drafts are not held; ineligible or copied ones still are", () => {
   const job = {
     ...verified,
     description: [
@@ -150,7 +150,14 @@ test("lexically different formatting never bypasses editorial approval", () => {
       "Prepare monthly summaries and analyse control effectiveness.",
     ].join("\n"),
   };
-  const result = prepareVerifiedVacancies([job], now);
-  assert.equal(result.held.length, 1);
-  assert.match(result.jobs[0].reviewReasons.join(" "), /editorial draft requires human|originality review/);
+  assert.equal(prepareVerifiedVacancies([job], now).held.length, 0);
+  for (const changed of [
+    { deadline: null },
+    { deadline: new Date("2026-11-09T20:59:59Z") },
+    { originalEvidence: { verified: true, deadlineVerified: false, originalUrl: verified.sourceUrl } },
+  ]) {
+    const result = prepareVerifiedVacancies([{ ...job, ...changed }], now);
+    assert.equal(result.held.length, 1, JSON.stringify(changed));
+    assert.ok(result.jobs[0].reviewReasons.length > 0);
+  }
 });

@@ -173,16 +173,13 @@ function prepareVerifiedVacancies(jobs, now = new Date()) {
       });
       continue;
     }
-    // Source attribution and lexical difference do not prove a faithful
-    // independent rewrite. Every generated draft needs editorial approval
-    // until a validated meaning-preserving rewriting workflow exists.
-    const reason = "editorial draft requires human fact-checking and originality approval before publication";
-    held.push({ title: job.title, sourceId: job.sourceId, reasons: [reason] });
-    accepted.push({
-      ...job,
-      description: editorial,
-      reviewReasons: [...(job.reviewReasons || []), reason],
-    });
+    // Eligible and the structured draft is mostly the employer's facts in
+    // Daraja's own layout (overlap <= 25%). Publication is then decided by the
+    // source's own automatic-publication approval (D-030, decidePublication):
+    // sources without it still go to review. D-046 (Board hotfix, 10 Dec 2026)
+    // retires the blanket human hold of 10 Nov 2026, which made every
+    // source's automatic-publication setting ineffective.
+    accepted.push({ ...job, description: editorial });
   }
   return { jobs: accepted, held };
 }

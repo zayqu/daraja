@@ -17,7 +17,7 @@ A second availability check that runs on the cPanel server itself and needs noth
 1. Back up the crontab first (AGENTS.md rule):
    `crontab -l > /home/darajaco/.daraja-deploy/crontab.manual-backup-$(date -u +%Y%m%dT%H%M%SZ)`
 2. Copy `ops/cpanel/health-check.sh` to `/home/darajaco/.daraja-monitor/health-check.sh`, then `chmod 0700` it (folder mode 0700).
-3. Create `/home/darajaco/.daraja-monitor/health.conf` (mode 0600) with one line: `ALERT_TO=<owner email>`. Installed with the address already used as the cPanel cron email (owner's choice).
+3. Create `/home/darajaco/.daraja-monitor/health.conf` (mode 0600) with one line: `ALERT_TO=<owner email>`. Installed with the address already used as the cPanel cron email (owner's choice). Optional `ALERT_FROM=` sets the sender; the default `noreply@daraja.co.tz` passes Gmail's SPF check. Mail sent from the server host name (`c8.my-control-panel.com`, the cron default) is rejected by Gmail, so cron `MAILTO` emails do not arrive either.
 4. In cPanel > Cron Jobs, add this **one** line (never write a whole crontab):
 
    ```cron

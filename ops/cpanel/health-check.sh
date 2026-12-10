@@ -27,8 +27,13 @@ mkdir -p "$DIR"
 # Never two checks at once (a slow check must not overlap the next one).
 exec 9>"$DIR/.lock"
 flock -n 9 || exit 0
-# health.conf holds one line: ALERT_TO=owner@example.com (read, never executed).
+# health.conf lines (read, never executed): ALERT_TO=owner@example.com and
+# optionally ALERT_FROM=sender@daraja.co.tz. The sender must be on a domain
+# whose SPF covers this server: Gmail rejects mail from the server host name
+# (10 Dec 2026: "SPF authentication didn't pass" for c8.my-control-panel.com).
 alert_to="$(sed -n 's/^ALERT_TO=\([^[:space:]]*@[^[:space:]]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+alert_from="$(sed -n 's/^ALERT_FROM=\([^[:space:]]*@[^[:space:]]*\)$/\1/p' "$CONF" 2>/dev/null | head -n 1)"
+alert_from="${alert_from:-noreply@daraja.co.tz}"
 
 failed=""
 for url in "${URLS[@]}"; do
@@ -45,8 +50,8 @@ notify() {
   local subject="$1" body="$2"
   echo "$now $subject:$body" >> "$LOG"
   if [[ -n "$alert_to" && -x /usr/sbin/sendmail ]]; then
-    printf 'To: %s\nSubject: %s\n\n%s\n\nChecked from the cPanel server at %s.\n' \
-      "$alert_to" "$subject" "$body" "$now" | /usr/sbin/sendmail -t
+    printf 'From: Daraja Monitor <%s>\nTo: %s\nSubject: %s\n\n%s\n\nChecked from the cPanel server at %s.\n' \
+      "$alert_from" "$alert_to" "$subject" "$body" "$now" | /usr/sbin/sendmail -f "$alert_from" -t
   fi
 }
 

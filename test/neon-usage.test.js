@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
-const { assessUsage, message } = require("../scripts/neon-usage-check.js");
+const { assessUsage, message, shouldNotify, stateFile } = require("../scripts/neon-usage-check.js");
 
 const period = {
   consumption_period_start: "2026-12-01T00:00:00Z",
@@ -41,4 +41,16 @@ test("Neon usage workflow reads the API only, daily, with least privilege", () =
   assert.doesNotMatch(workflow, /DATABASE_URL/, "never connects to the database");
   assert.doesNotMatch(script, /prisma|DATABASE_URL/);
   assert.match(script, /console\.neon\.tech\/api\/v2\/projects\//);
+});
+
+test("Neon usage: one notification per escalation, reset each billing period", () => {
+  assert.equal(shouldNotify("projected", "ok"), true);
+  assert.equal(shouldNotify("projected", "projected"), false, "same alert is not repeated");
+  assert.equal(shouldNotify("alert", "projected"), true);
+  assert.equal(shouldNotify("urgent", "alert"), true);
+  assert.equal(shouldNotify("alert", "urgent"), false);
+  assert.equal(shouldNotify("ok", "projected"), false);
+  assert.match(stateFile(".neon-usage", "2026-12-01T00:00:00Z"), /level-2026-12$/);
+  const workflow = readFileSync(path.join(__dirname, "..", ".github/workflows/neon-usage.yml"), "utf8");
+  assert.match(workflow, /actions\/cache\/restore@v4[\s\S]*node scripts\/neon-usage-check\.js[\s\S]*if: always\(\)\s*\n\s*uses: actions\/cache\/save@v4/);
 });

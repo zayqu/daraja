@@ -398,9 +398,15 @@
       "url": "https://jobs.smartrecruiters.com/StandardBankGroup",
       "category": "banks_and_financial_institutions",
       "enabled": true,
-      "adapter": "standardbank",
+      "adapter": "smartrecruiters",
       "publishPolicy": {
         "autoPublish": true
+      },
+      "platform": {
+        "company": "StandardBankGroup",
+        "country": "tz",
+        "defaultCompanyName": "Stanbic Bank Tanzania",
+        "sourceIdPrefix": "standardbank"
       }
     },
     {

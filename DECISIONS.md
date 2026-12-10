@@ -801,3 +801,24 @@ when `/admin/sources` said it could. The hotfix removes only that blanket hold:
 - Pending vacancies whose official deadline has passed leave the review queue
   and are counted with closed vacancies. They are not deleted or republished.
 
+## D-047 - Daraja is an inclusive opportunity platform
+
+**Status:** accepted (Board, 10 December 2026). Permanent strategic direction.
+
+Daraja is an inclusive opportunity platform, not merely a job board. Its future
+scope includes scholarships, training, grants, legitimate financing
+opportunities, entrepreneurship and youth development programmes.
+
+- Job collection covers professional, entry-level, vocational, skilled, casual
+  and no-formal-qualification work, verified the same way.
+- Collection and verification are designed as reusable capabilities (source
+  catalogue and settings, platform adapters, the shared URL-safety guard,
+  evidence and publication policy) that a future opportunity type can use
+  without a new pipeline. "Vacancy" is the first opportunity type.
+- The additional opportunity modules are not built now. Each needs its own
+  approval, data model (migrations need separate approval) and verification
+  rules (for example, financing offers need fee and scam safeguards at least as
+  strict as jobs).
+- Existing security safeguards, production approvals and the zero-additional-
+  cost policy apply unchanged.
+

@@ -1,21 +1,9 @@
 const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
 const { createJobWithPositionSlug } = require("../../lib/job-slug");
-const { decidePublication, sourcePolicy } = require("./job-policy");
+const { decidePublication, sourceCollection, sourcePolicy } = require("./job-policy");
 const { closedListingWhere } = require("../../lib/listing-expiry");
 
-const AUTHORITATIVE_SNAPSHOT_SOURCES = new Set([
-  "ajira",
-  "ajiraweb",
-  "nmb-bank-careers",
-  "standardbank-tanzania",
-  "empower-tanzania",
-  "shugulika-tanzania",
-  "career-options-africa-tanzania",
-  "cvpeople-tanzania",
-  "qsourcing-tanzania",
-  "ekazi-exact-manpower",
-]);
 
 function createPrismaClient() {
   if (!process.env.DATABASE_URL) {
@@ -99,7 +87,7 @@ async function archiveMissingSourceJobs(
   source,
   { archiveEmptySnapshot = false } = {}
 ) {
-  if (!AUTHORITATIVE_SNAPSHOT_SOURCES.has(source)) return 0;
+  if (!sourceCollection(source).authoritativeSnapshot) return 0;
   if (!Array.isArray(jobs)) return 0;
 
   const currentSourceIds = [...new Set(
@@ -142,13 +130,8 @@ const EXISTING_SELECT = {
 };
 
 function getCandidateSources(source) {
-  if (source === "standardbank-tanzania") {
-    return { in: ["standardbank-tanzania", "ajiraweb"] };
-  }
-  if (source === "nmb-bank-careers") {
-    return { in: ["nmb-bank-careers", "nmb-bank"] };
-  }
-  return source;
+  const aliases = sourceCollection(source).sourceIdAliases;
+  return aliases.length ? { in: [source, ...aliases] } : source;
 }
 
 async function findExistingJob(prisma, job, source) {

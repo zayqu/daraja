@@ -35,8 +35,13 @@ test("scheduled scraping never mutates the production database schema", () => {
   assert.doesNotMatch(scraperWorkflow, /\bmigrate\s+(?:deploy|resolve|reset)\b/i);
 });
 
-test("scraper workflow remains hourly, bounded and least privilege", () => {
-  assert.match(scraperWorkflow, /cron:\s*"17 3-21\/3 \* \* \*"/);
+test("scraper workflow runs 3 times a day, one run at a time, bounded and least privilege", () => {
+  // 06:30, 12:30 and 19:30 Tanzania time (Board, 10 Dec 2026).
+  assert.match(scraperWorkflow, /cron:\s*"30 3,9,16 \* \* \*"/);
+  assert.equal((scraperWorkflow.match(/- cron:/g) || []).length, 1);
+  assert.match(scraperWorkflow, /concurrency:\s*\n\s+group: job-source-scrapers-v3\s*\n\s+cancel-in-progress: false/);
+  assert.match(scraperWorkflow, /run-name: Daraja Job Scrapers \(\$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.reason \|\| github\.event_name \}\}\)/);
+  assert.match(scraperWorkflow, /reason:[\s\S]*options:\s*\n\s+- manual\s*\n\s+- catch-up/);
   assert.match(scraperWorkflow, /timeout-minutes:\s*15/);
   assert.match(scraperWorkflow, /permissions:\s*\n\s+contents:\s*read/);
   assert.match(scraperWorkflow, /mkdir -p \.scraper-queue[^\n]*\n\s+npm run scrape/);
@@ -112,13 +117,39 @@ test("notes-only merges do not publish a release; code merges still do", () => {
   assert.doesNotMatch(pr, /paths/, "every pull request is still validated");
 });
 
-test("watchdog starts a skipped scraper run, only in collection hours and with least privilege", () => {
+test("watchdog starts at most one catch-up run per collection time, with least privilege", () => {
   const watchdog = readFileSync(join(__dirname, "..", ".github", "workflows", "production-watchdog.yml"), "utf8");
   assert.match(watchdog, /permissions:\s*\n\s*contents: read\s*\n(?:\s*#.*\n)*\s*actions: write/);
   assert.doesNotMatch(watchdog, /contents: write|DATABASE_URL/);
-  const step = watchdog.slice(watchdog.indexOf("Start the scraper if"), watchdog.indexOf("Ajira runs the latest published release"));
+  const step = watchdog.slice(watchdog.indexOf("Start one catch-up scraper run"), watchdog.indexOf("Ajira runs the latest published release"));
   assert.match(step, /if: always\(\)/);
-  assert.match(step, /10#\$hour < 3 \|\| 10#\$hour > 21/);
-  assert.match(step, /age > 200/);
-  assert.match(step, /gh workflow run job-source-scrapers\.yml --repo "\$GITHUB_REPOSITORY" --ref master/);
+  assert.match(step, /SCRAPER_RUN_TIMES: \$\{\{ vars\.SCRAPER_RUN_TIMES \}\}/);
+  assert.match(step, /node scripts\/scraper-catch-up\.js "\$last"/);
+  assert.match(step, /gh workflow run job-source-scrapers\.yml --repo "\$GITHUB_REPOSITORY" --ref master -f reason=catch-up/);
+  assert.doesNotMatch(step, /age > 200/, "the old every-200-minutes rule would restore 7 runs a day");
+});
+
+test("catch-up decision: one run per missed collection time, never a pile-up", () => {
+  const catchUp = require("../scripts/scraper-catch-up.js");
+  const { times } = catchUp.parseRunTimes(catchUp.DEFAULT_TIMES);
+  assert.deepEqual(times, ["06:30", "12:30", "19:30"]);
+  // The default times match the scraper's cron (UTC+3).
+  assert.match(scraperWorkflow, /cron:\s*"30 3,9,16 \* \* \*"/);
+  const at = (iso) => Date.parse(iso);
+  // 12:30 Tanzania = 09:30 UTC.
+  assert.equal(catchUp.catchUpDecision({ times, now: at("2026-12-10T10:00:00Z"), lastRunAt: "2026-12-10T03:35:00Z" }).start, false, "45-minute grace");
+  assert.equal(catchUp.catchUpDecision({ times, now: at("2026-12-10T10:20:00Z"), lastRunAt: "2026-12-10T03:35:00Z" }).start, true);
+  assert.equal(catchUp.catchUpDecision({ times, now: at("2026-12-10T10:50:00Z"), lastRunAt: "2026-12-10T10:21:00Z" }).start, false, "only one catch-up");
+  assert.equal(catchUp.catchUpDecision({ times, now: at("2026-12-10T10:20:00Z"), lastRunAt: "2026-12-10T09:33:00Z" }).start, false, "scheduled run started");
+  // Overnight: the 19:30 run happened, nothing to do until 06:30.
+  assert.equal(catchUp.catchUpDecision({ times, now: at("2026-12-10T01:00:00Z"), lastRunAt: "2026-12-09T16:40:00Z" }).start, false);
+  // Missed 06:30 and 12:30: only the latest time is caught up, once.
+  assert.deepEqual(
+    new Date(catchUp.catchUpDecision({ times, now: at("2026-12-10T10:30:00Z"), lastRunAt: "2026-12-09T16:40:00Z" }).slot).toISOString(),
+    "2026-12-10T09:30:00.000Z"
+  );
+  // At most 3 times a day; invalid values fall back to the default.
+  assert.equal(catchUp.parseRunTimes("06:00,09:00,12:00,18:00").fallback, true);
+  assert.equal(catchUp.parseRunTimes("6:30").fallback, true);
+  assert.deepEqual(catchUp.parseRunTimes("07:00,13:00").times, ["07:00", "13:00"]);
 });

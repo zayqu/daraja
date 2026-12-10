@@ -779,3 +779,25 @@ omits `validThrough`. Scraping never sets or resets the dates. An admin may
 extend by 14 days from today only with fresh evidence; every extension is
 recorded with the admin. Expired listings are archived automatically (closed
 page kept). Plain date logic in `lib/listing-expiry.js`, no AI.
+
+## D-046 - Automatic publication follows the source setting again
+
+**Status:** proposed with the Phase 2 hotfix (Board, 10 December 2026); takes
+effect only when the owner approves the release.
+
+On 10 November 2026 the editorial gate began holding every machine-formatted
+draft for human review. No source could publish automatically after that, even
+when `/admin/sources` said it could. The hotfix removes only that blanket hold:
+
+- An eligible draft from a source approved for automatic publication is
+  published by the next scraper run. Eligibility is unchanged: official source,
+  verified employer evidence, official deadline in the future, role-specific
+  description, application route, no more than 25% of the original wording,
+  and the existing fee, block, duplicate-precedence and discovery-lead rules.
+- A vacancy the scraper itself held is reconsidered on every run, and its
+  review reason is refreshed, so a stale reason (for example a "discovery lead"
+  note left on a record a verified source later confirmed) no longer sticks.
+- A vacancy a person moderated is never changed by the scraper.
+- Pending vacancies whose official deadline has passed leave the review queue
+  and are counted with closed vacancies. They are not deleted or republished.
+

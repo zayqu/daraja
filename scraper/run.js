@@ -119,6 +119,15 @@ function getRequestedSources(args) {
   return new Set(requested);
 }
 
+// What a reader reported about its collection, as save-step options. An
+// incomplete collection (postings it could not read) never closes jobs.
+function saveOptions(sourceHealth = {}) {
+  return {
+    archiveEmptySnapshot: sourceHealth?.archiveEmptySnapshot === true,
+    snapshotComplete: sourceHealth?.incompleteSnapshot !== true,
+  };
+}
+
 function assertRunHealth(summaries, failures) {
   if (!summaries.length) {
     throw new Error(`All enabled sources failed: ${JSON.stringify(failures)}`);
@@ -253,10 +262,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
         if (!dryRun && offline && prepared.jobs.length) queuedSummary = queueBatch("database unavailable at start");
         const saveOrQueue = async () => {
           try {
-            return await saveJobs(prisma, prepared.jobs, source.id, {
-              archiveEmptySnapshot: sourceHealth.archiveEmptySnapshot === true,
-              snapshotComplete: sourceHealth.incompleteSnapshot !== true,
-            });
+            return await saveJobs(prisma, prepared.jobs, source.id, saveOptions(sourceHealth));
           } catch (error) {
             if (!isDatabaseUnavailable(error)) throw error;
             offline = true;
@@ -431,6 +437,7 @@ if (require.main === module) {
 
 module.exports = {
   assertRunHealth,
+  saveOptions,
   deniedHttpStatus,
   getRequestedSources,
   getSourceCatalog,

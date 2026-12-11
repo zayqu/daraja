@@ -135,8 +135,7 @@ test("Greenhouse: a repeated posting is saved once, with a stable ID", async () 
   assert.equal(normalizeJob(first[0], { source: SOURCE.id }).sourceId, "example-ngo-tanzania-14");
 });
 
-test("One Acre Fund: jobs missing from a run are not closed by the snapshot rule", () => {
-  // A dropped or unclear posting must not read as "closed" until the shared
-  // incomplete-snapshot signal exists; deadlines and listing expiry still apply.
-  assert.equal(sourceCollection("one-acre-fund-careers").authoritativeSnapshot, false);
+test("One Acre Fund is a snapshot source now that unread postings mark a run incomplete", () => {
+  // test/incomplete-snapshot.test.js proves an incomplete run closes nothing.
+  assert.equal(sourceCollection("one-acre-fund-careers").authoritativeSnapshot, true);
 });

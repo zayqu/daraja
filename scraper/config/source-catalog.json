@@ -1205,7 +1205,7 @@
         "autoPublish": false
       },
       "collection": {
-        "authoritativeSnapshot": false
+        "authoritativeSnapshot": true
       }
     },
     {

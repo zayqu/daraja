@@ -192,24 +192,78 @@ function references(job) {
   return found;
 }
 
-// Links that identify one vacancy: not a login, sign-in or generic careers
-// page and not an email address (one inbox or portal serves many vacancies).
-const TRACKING = /^(?:utm_.*|gh_src|gh_jid_src|source|src|ref|oga|lever-source)$/i;
-const GENERIC_PATH = /\/(?:auth|login|signin|sign-in|register|careers?|jobs?|vacancies|apply|home)?\/?$/i;
+// Links that identify one vacancy. Identity is accepted only where a
+// supported job-link structure gives a value its meaning; numbers elsewhere
+// (organisation IDs, years, page or campaign numbers, tenants) are ignored.
+// Sign-in, authentication and registration pages never identify a vacancy,
+// and an email address never does (one inbox serves many vacancies).
+//   Greenhouse   <board host>/<board>/jobs/<id>, or ?gh_jid=<id> on any host
+//   Workday      <tenant>.wdN.myworkdayjobs.com/.../job/.../<slug>_<req>
+//   SmartRecruiters jobs.smartrecruiters.com/<company>/<id>
+//   Lever        jobs.lever.co/<company>/<uuid>
+//   BrassRing    *.brassring.com ... ?jobid=<id>
+//   Generic      a job segment (job, jobs, vacancy, vacancies, job-posts,
+//                posting(s), position(s), opening(s), requisition(s), advert(s))
+//                followed by an identifier: a non-year number, a code with
+//                digits (JR54412, 5103BR) or a slug of 3+ words.
+const ACCESS_SEGMENT = /^(?:auth|oauth|sso|login|log-in|logon|signin|sign-in|signup|sign-up|register|registration|account|accounts|session|sessions)$/i;
+const JOB_SEGMENT = /^(?:job|jobs|vacancy|vacancies|job-posts?|job-postings?|postings?|positions?|openings?|requisitions?|adverts?)$/i;
+const YEAR = /^(?:19|20)\d{2}$/;
+function identifier(segment) {
+  const value = String(segment || "").toLowerCase();
+  if (/^\d+$/.test(value)) return YEAR.test(value) ? null : value;
+  if (/^[a-z0-9]+$/.test(value) && /\d/.test(value) && /[a-z]/.test(value) && value.length >= 4) return value;
+  if (value.split("-").filter((word) => /[a-z]/.test(word)).length >= 3) return value;
+  return null;
+}
 function specificLink(value) {
+  let url;
   try {
-    const url = new URL(String(value || ""));
-    if (!/^https?:$/.test(url.protocol)) return null;
-    for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key);
-    const path = url.pathname.replace(/\/+$/, "").toLowerCase();
-    const query = url.searchParams.toString().toLowerCase();
-    const last = path.split("/").pop() || "";
-    const identifies = /^\d+$/.test(last) || /\d{3,}/.test(path) || /\d{3,}/.test(query) || last.split("-").length >= 3;
-    if (!identifies || (GENERIC_PATH.test(`${path}/`) && !/\d/.test(last) && !/\d{3,}/.test(query))) return null;
-    return `${url.hostname.toLowerCase().replace(/^www\./, "")}${path}${query ? `?${query}` : ""}`;
+    url = new URL(String(value || ""));
   } catch {
     return null;
   }
+  if (!/^https?:$/.test(url.protocol)) return null;
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const segments = url.pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part));
+  if (segments.some((part) => ACCESS_SEGMENT.test(part))) return null;
+  const param = (name) => {
+    for (const [key, val] of url.searchParams) if (key.toLowerCase() === name) return val;
+    return null;
+  };
+
+  const ghJid = param("gh_jid");
+  if (ghJid && /^\d+$/.test(ghJid)) return `greenhouse:${ghJid}`;
+  if (/^(?:job-boards|boards)\.greenhouse\.io$/.test(host)) {
+    const index = segments.findIndex((part) => part.toLowerCase() === "jobs");
+    const id = index > 0 ? segments[index + 1] : null;
+    return id && /^\d+$/.test(id) ? `greenhouse:${id}` : null;
+  }
+  if (/^[a-z0-9-]+\.wd\d{1,3}\.myworkdayjobs\.com$/.test(host)) {
+    const index = segments.findIndex((part) => part.toLowerCase() === "job");
+    const slug = index >= 0 ? segments[segments.length - 1] : null;
+    const req = slug && slug.match(/_([A-Za-z0-9-]*\d[A-Za-z0-9-]*)$/);
+    return req ? `workday:${host}:${req[1].toUpperCase()}` : null;
+  }
+  if (host === "jobs.smartrecruiters.com") {
+    return segments.length >= 2 && /^\d{6,}$/.test(segments[1]) ? `smartrecruiters:${segments[1]}` : null;
+  }
+  if (host === "jobs.lever.co") {
+    return segments.length >= 2 && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segments[1])
+      ? `lever:${segments[1].toLowerCase()}` : null;
+  }
+  if (host.endsWith(".brassring.com")) {
+    const jobId = param("jobid");
+    return jobId && /^\d+$/.test(jobId) ? `brassring:${host}:${jobId}` : null;
+  }
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    if (!JOB_SEGMENT.test(segments[index])) continue;
+    const next = segments[index + 1];
+    if (/^(?:page|p|search|list|category|categories|tag|tags)$/i.test(next)) return null;
+    const id = identifier(next);
+    if (id) return `${host}/${segments.slice(0, index + 1).join("/").toLowerCase()}/${id}`;
+  }
+  return null;
 }
 function links(job) {
   return new Set([job.sourceUrl, job.applicationUrl].map(specificLink).filter(Boolean));

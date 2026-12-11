@@ -62,16 +62,36 @@ function localLocation(posting, countryName) {
   return null;
 }
 
-// "Clearly elsewhere" means a location written as "place, country" (as in
-// "Muramvya, Burundi"). An empty value, a template placeholder or a bare
-// name such as "Head Office" does not say where the job is.
-function placeWithCountry(value) {
-  const text = cleanText(value);
-  return Boolean(text) && !/\{\{|\}\}/.test(text) && /,\s*[A-Za-z][A-Za-z .'-]+$/.test(text);
+// Country names from the standard region list (ISO 3166 codes, English
+// names) built into Node, so no list is maintained here.
+const COUNTRY_NAMES = (() => {
+  const names = new Set();
+  const display = new Intl.DisplayNames(["en"], { type: "region" });
+  for (let a = 65; a <= 90; a += 1) {
+    for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      const name = display.of(code);
+      if (name && name !== code) names.add(name.toLowerCase());
+    }
+  }
+  return names;
+})();
+function placesOf(posting) {
+  return [posting?.location?.name, ...(posting?.offices || []).flatMap((office) => [office?.name, office?.location])]
+    .map(cleanText)
+    .filter((text) => text && !/\{\{|\}\}/.test(text));
 }
-function namesAnyPlace(posting) {
-  return placeWithCountry(posting?.location?.name) ||
-    (posting?.offices || []).some((office) => placeWithCountry(office?.location) || placeWithCountry(office?.name));
+function countriesNamed(text) {
+  const parts = [text, ...text.split(/[,;/|()]+/)].map((part) => part.trim().toLowerCase()).filter(Boolean);
+  return parts.filter((part) => COUNTRY_NAMES.has(part));
+}
+// "elsewhere": a place names a real country other than the target and no
+// place names the target. Anything else that could not be read is "unread".
+function placeVerdict(posting, countryName) {
+  const named = placesOf(posting).flatMap(countriesNamed);
+  const target = countryName.toLowerCase();
+  if (named.includes(target)) return "target";
+  return named.length ? "elsewhere" : "unknown";
 }
 
 const TIME = /^\s*(?:,|at|by|before|-)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|hrs|h)?\b(\s*(?:EAT|East Africa(?:n)? Time))?/i;
@@ -181,20 +201,22 @@ async function collectGreenhouseJobs(source, { fetchFn } = {}) {
   const data = await response.json();
   if (!Array.isArray(data?.jobs)) throw new Error(`${settings.label} returned malformed data.`);
   const jobs = [];
-  // A posting whose location names no country at all (empty, or a template
-  // placeholder with no office) is unread, not closed. A posting that clearly
-  // names another country is simply not ours.
+  // Three outcomes: read; positively elsewhere (another country named, the
+  // target not); or unread (a target-country advert that failed a check, or
+  // a location that does not say where). Unread adverts make the run
+  // incomplete, so nothing missing from it is closed.
   let skipped = 0;
   for (const posting of data.jobs) {
     const job = mapPosting(posting, settings);
     if (job) jobs.push(job);
-    else if (!namesAnyPlace(posting)) skipped += 1;
+    else if (placeVerdict(posting, settings.countryName) !== "elsewhere") skipped += 1;
   }
   const result = deduplicateJobs(jobs, {
     source: source.id,
     baseUrl: settings.boardUrl,
     company: settings.defaultCompanyName,
   });
+  skipped += result.rejected || 0;
   if (skipped) result.health = { incompleteSnapshot: true, skipped };
   return result;
 }
@@ -212,6 +234,7 @@ function detectGreenhouse(value) {
 }
 
 module.exports = {
+  placeVerdict,
   collectGreenhouseJobs,
   detectGreenhouse,
   mapPosting,

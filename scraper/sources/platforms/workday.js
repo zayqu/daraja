@@ -207,6 +207,7 @@ async function collectWorkdayJobs(source, { fetchFn } = {}) {
     baseUrl: settings.siteUrl,
     company: settings.defaultCompanyName,
   });
+  skipped += result.rejected || 0;
   if (skipped) result.health = { incompleteSnapshot: true, skipped };
   return result;
 }

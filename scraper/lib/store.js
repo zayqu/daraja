@@ -128,7 +128,7 @@ const EXISTING_SELECT = {
   moderationNote: true,
   adminEditedAt: true,
 };
-const DUPLICATE_SELECT = { ...EXISTING_SELECT, title: true, company: true };
+const POSSIBLE_SELECT = { ...EXISTING_SELECT, title: true, company: true, location: true, sourceUrl: true, applicationUrl: true };
 
 // The same vacancy is often named slightly differently by each source:
 // "Tanzania Human Resource Senior Coordinator" at "One Acre Fund - Tanzania"
@@ -140,7 +140,7 @@ const COMPANY_ENDINGS = /\b(?:ltd|limited|plc|inc|llc|co)\b/g;
 function comparable(value) {
   return String(value || "")
     .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(COUNTRY_WORDS, " ")
@@ -156,11 +156,78 @@ function comparableTitle(title, company) {
   if (employer) text = text.replace(new RegExp(`\\s+at\\s+${employer}(?:\\s+(?:ltd|limited|plc|inc|llc|co))?$`), "");
   return text;
 }
-function sameVacancy(a, b) {
+
+// Same position and employer (comparable forms): only a POSSIBLE duplicate.
+function possibleSameVacancy(a, b) {
   const companyA = comparableCompany(a.company);
   const companyB = comparableCompany(b.company);
   return Boolean(companyA) && companyA === companyB &&
+    Boolean(comparableTitle(a.title, a.company)) &&
     comparableTitle(a.title, a.company) === comparableTitle(b.title, b.company);
+}
+
+// Locations conflict when both name a place and neither contains the other
+// ("Iringa" and "Iringa, Tanzania" agree; "Iringa" and "Arusha" conflict).
+function locationWords(value) {
+  return comparable(value).split(" ").filter((word) => word && word !== "office" && word !== "region");
+}
+function locationsConflict(a, b) {
+  const left = locationWords(a);
+  const right = locationWords(b);
+  if (!left.length || !right.length) return false;
+  const inside = (small, big) => small.every((word) => big.includes(word));
+  return !inside(left, right) && !inside(right, left);
+}
+
+// Employer-issued references stated in the advert ("Ref: HR/2026/14",
+// "Job ID: 2304117", "Requisition JR54412"). Only values with a digit count.
+const REFERENCE = /\b(?:ref(?:erence)?\.?(?:\s*(?:no|number|#))?|job\s*(?:id|ref(?:erence)?|code|no)|vacancy\s*(?:no|number|ref(?:erence)?)|requisition(?:\s*(?:id|no))?|req\.?\s*id)\s*[:.#-]?\s*([A-Za-z0-9][A-Za-z0-9/-]{2,30})/gi;
+function references(job) {
+  const text = [job.title, job.description].filter(Boolean).join("\n");
+  const found = new Set();
+  for (const match of text.matchAll(REFERENCE)) {
+    const value = match[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (/\d/.test(value) && value.length >= 3) found.add(value);
+  }
+  return found;
+}
+
+// Links that identify one vacancy: not a login, sign-in or generic careers
+// page and not an email address (one inbox or portal serves many vacancies).
+const TRACKING = /^(?:utm_.*|gh_src|gh_jid_src|source|src|ref|oga|lever-source)$/i;
+const GENERIC_PATH = /\/(?:auth|login|signin|sign-in|register|careers?|jobs?|vacancies|apply|home)?\/?$/i;
+function specificLink(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (!/^https?:$/.test(url.protocol)) return null;
+    for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key);
+    const path = url.pathname.replace(/\/+$/, "").toLowerCase();
+    const query = url.searchParams.toString().toLowerCase();
+    const last = path.split("/").pop() || "";
+    const identifies = /^\d+$/.test(last) || /\d{3,}/.test(path) || /\d{3,}/.test(query) || last.split("-").length >= 3;
+    if (!identifies || (GENERIC_PATH.test(`${path}/`) && !/\d/.test(last) && !/\d{3,}/.test(query))) return null;
+    return `${url.hostname.toLowerCase().replace(/^www\./, "")}${path}${query ? `?${query}` : ""}`;
+  } catch {
+    return null;
+  }
+}
+function links(job) {
+  return new Set([job.sourceUrl, job.applicationUrl].map(specificLink).filter(Boolean));
+}
+const shares = (a, b) => [...a].some((value) => b.has(value));
+
+// "same": a possible duplicate with corroborating evidence (a shared
+// vacancy-specific link or a shared employer reference) and no conflict.
+// "different": not a possible duplicate, or locations or references conflict.
+// "unknown": possible, but nothing proves it; the records are kept apart.
+function compareVacancies(a, b) {
+  if (!possibleSameVacancy(a, b)) return "different";
+  if (locationsConflict(a.location, b.location)) return "different";
+  const refsA = references(a);
+  const refsB = references(b);
+  if (refsA.size && refsB.size && !shares(refsA, refsB)) return "different";
+  if (shares(links(a), links(b)) || shares(refsA, refsB)) return "same";
+  return "unknown";
 }
 
 function getCandidateSources(source) {
@@ -200,11 +267,10 @@ function sameDayRange(value) {
   return { gte: start, lt: new Date(start.getTime() + 86400000) };
 }
 
-// The same vacancy published by another source: same position, same employer
-// and the same closing day (or no deadline on either side).
-// With a closing day, every active listing closing that day is compared by
-// position and employer (comparable forms above). Without one, only an
-// exact (case-insensitive) match counts, as before.
+// The same vacancy published by another source. Candidates closing the
+// same day (or, without a deadline, with the exact same title and employer)
+// are possible duplicates; only one with corroborating evidence is returned
+// (compareVacancies). Descriptions are read only for possible candidates.
 async function findCrossSourceDuplicate(prisma, job, source) {
   if (typeof prisma?.job?.findMany !== "function") return null;
   const day = sameDayRange(job.deadline);
@@ -221,10 +287,18 @@ async function findCrossSourceDuplicate(prisma, job, source) {
             deadline: null,
           }),
     },
-    select: DUPLICATE_SELECT,
+    select: POSSIBLE_SELECT,
     take: day ? 200 : 5,
   });
-  const candidates = Array.isArray(found) ? found.filter((candidate) => sameVacancy(candidate, job)) : [];
+  const possible = Array.isArray(found) ? found.filter((candidate) => possibleSameVacancy(candidate, job)) : [];
+  if (!possible.length) return null;
+  const texts = await prisma.job.findMany({
+    where: { id: { in: possible.map((candidate) => candidate.id) } },
+    select: { id: true, description: true },
+  });
+  const descriptions = new Map((Array.isArray(texts) ? texts : []).map((row) => [row.id, row.description]));
+  const candidates = possible.filter((candidate) =>
+    compareVacancies({ ...candidate, description: descriptions.get(candidate.id) ?? candidate.description }, job) === "same");
   if (!candidates.length) return null;
   return candidates.reduce((best, candidate) =>
     sourcePolicy(candidate.source).precedence < sourcePolicy(best.source).precedence
@@ -334,7 +408,7 @@ async function saveJobs(
       // administrator edited, decided on or published are left as they are.
       // (Only such copies are looked up, to keep database work small.)
       const replaceable = !existing.adminEditedAt && !existing.moderatedById &&
-        existing.moderationStatus !== "PUBLISHED";
+        !existing.moderatedAt && existing.moderationStatus !== "PUBLISHED";
       const better = replaceable ? await findCrossSourceDuplicate(prisma, job, source) : null;
       if (better && sourcePolicy(better.source).precedence < ownPrecedence) {
         await prisma.job.update({
@@ -420,6 +494,6 @@ module.exports = {
   findExistingJob,
   getCandidateSources,
   isGenericJobTitle,
+  compareVacancies,
   saveJobs,
-  sameVacancy,
 };

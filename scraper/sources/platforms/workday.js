@@ -188,18 +188,27 @@ async function collectWorkdayJobs(source, { fetchFn } = {}) {
   const settings = platformSettings(source);
   const summaries = await collectSummaries(settings, fetchFn);
   const jobs = [];
+  // Every summary passed Workday's own country filter, so one that cannot be
+  // read or mapped is an unread posting, not a closed one.
+  let skipped = 0;
   for (const summary of summaries) {
     const path = String(summary?.externalPath || "");
-    if (!/^\/job\/[^?#]+$/.test(path) || path.includes("..")) continue;
+    if (!/^\/job\/[^?#]+$/.test(path) || path.includes("..")) {
+      skipped += 1;
+      continue;
+    }
     const detail = await requestJson(`${settings.apiRoot}${path}`, settings.label, { fetchFn });
     const job = mapPosting(detail, settings);
     if (job) jobs.push(job);
+    else skipped += 1;
   }
-  return deduplicateJobs(jobs, {
+  const result = deduplicateJobs(jobs, {
     source: source.id,
     baseUrl: settings.siteUrl,
     company: settings.defaultCompanyName,
   });
+  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  return result;
 }
 
 // Detector: proposes this platform for a pasted careers URL.

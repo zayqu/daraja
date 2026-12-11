@@ -62,6 +62,18 @@ function localLocation(posting, countryName) {
   return null;
 }
 
+// "Clearly elsewhere" means a location written as "place, country" (as in
+// "Muramvya, Burundi"). An empty value, a template placeholder or a bare
+// name such as "Head Office" does not say where the job is.
+function placeWithCountry(value) {
+  const text = cleanText(value);
+  return Boolean(text) && !/\{\{|\}\}/.test(text) && /,\s*[A-Za-z][A-Za-z .'-]+$/.test(text);
+}
+function namesAnyPlace(posting) {
+  return placeWithCountry(posting?.location?.name) ||
+    (posting?.offices || []).some((office) => placeWithCountry(office?.location) || placeWithCountry(office?.name));
+}
+
 const TIME = /^\s*(?:,|at|by|before|-)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|hrs|h)?\b(\s*(?:EAT|East Africa(?:n)? Time))?/i;
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
@@ -168,12 +180,23 @@ async function collectGreenhouseJobs(source, { fetchFn } = {}) {
   if (!response.ok) throw new Error(`${settings.label} returned HTTP ${response.status}.`);
   const data = await response.json();
   if (!Array.isArray(data?.jobs)) throw new Error(`${settings.label} returned malformed data.`);
-  const jobs = data.jobs.map((posting) => mapPosting(posting, settings)).filter(Boolean);
-  return deduplicateJobs(jobs, {
+  const jobs = [];
+  // A posting whose location names no country at all (empty, or a template
+  // placeholder with no office) is unread, not closed. A posting that clearly
+  // names another country is simply not ours.
+  let skipped = 0;
+  for (const posting of data.jobs) {
+    const job = mapPosting(posting, settings);
+    if (job) jobs.push(job);
+    else if (!namesAnyPlace(posting)) skipped += 1;
+  }
+  const result = deduplicateJobs(jobs, {
     source: source.id,
     baseUrl: settings.boardUrl,
     company: settings.defaultCompanyName,
   });
+  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  return result;
 }
 
 // Detector: proposes this platform for a pasted job-board URL.

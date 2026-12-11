@@ -9,11 +9,13 @@ const { getSourceCatalog } = require("../scraper/lib/source-settings");
 const read = (file) => readFileSync(path.join(__dirname, "..", file), "utf8");
 
 test("Phase 3.2: source-specific collection rules come from the catalogue, with the same behaviour", () => {
-  // The ten sources that were hardcoded as authoritative snapshots.
+  // The ten sources that were hardcoded as authoritative snapshots, plus the
+  // Workday platform sources (Phase 3.3), whose reader lists every open posting.
   const snapshot = getSourceCatalog().filter((source) => sourceCollection(source.id).authoritativeSnapshot).map((source) => source.id).sort();
   assert.deepEqual(snapshot, [
-    "ajira", "ajiraweb", "career-options-africa-tanzania", "cvpeople-tanzania", "ekazi-exact-manpower",
+    "absa-tanzania-careers", "ajira", "ajiraweb", "career-options-africa-tanzania", "cvpeople-tanzania", "ekazi-exact-manpower",
     "empower-tanzania", "nmb-bank-careers", "qsourcing-tanzania", "shugulika-tanzania", "standardbank-tanzania",
+    "world-vision-careers",
   ]);
   assert.equal(sourceCollection("crdb-bank-careers").authoritativeSnapshot, false);
   assert.equal(sourceCollection("fursa-tanzania").authoritativeSnapshot, false);

@@ -2,6 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const greenhouse = require("../scraper/sources/platforms/greenhouse");
 const { getSourceCatalog } = require("../scraper/lib/source-settings");
+const { sourceCollection } = require("../scraper/lib/job-policy");
+const { validateVacancy } = require("../scraper/lib/verified-publication");
+const { normalizeJob } = require("../scraper/lib/jobs");
 
 const response = (body, status = 200) => ({
   ok: status >= 200 && status < 300,
@@ -99,4 +102,41 @@ test("catalogue Greenhouse sources have valid platform settings", () => {
   const sources = getSourceCatalog().filter((source) => source.adapter === "greenhouse");
   assert.deepEqual(sources.map((source) => source.id), ["one-acre-fund-careers"]);
   for (const source of sources) assert.equal(source.url, greenhouse.platformSettings(source).boardUrl);
+});
+
+test("Greenhouse: unclear facts are held, never filled in", () => {
+  const settings = greenhouse.platformSettings(SOURCE);
+  const now = new Date("2026-12-11T00:00:00Z");
+  // Real-board placeholder text on a Tanzania posting: saved, but held.
+  const placeholder = greenhouse.mapPosting(posting(8, { content: "<p>To be updated</p>" }), settings);
+  assert.equal(placeholder.description, "To be updated");
+  assert.match(validateVacancy(placeholder, now).reasons.join(";"), /substantive job description is missing/);
+  // No stated deadline: no date is invented and the vacancy is held.
+  const undated = greenhouse.mapPosting(posting(9, { content: "<p>Coordinate recruitment for field teams across regional offices in Tanzania and report weekly.</p>" }), settings);
+  assert.equal(undated.deadline, null);
+  assert.match(validateVacancy(undated, now).reasons.join(";"), /no valid closing date/);
+  // No employer name anywhere: left empty and held, not guessed.
+  const anonymous = greenhouse.mapPosting({ ...posting(10), company_name: "" }, greenhouse.platformSettings({ id: "x", platform: { board: "anon" } }));
+  assert.equal(anonymous.company, "");
+  assert.match(validateVacancy(anonymous, now).reasons.join(";"), /named hiring organization is missing/);
+  // A location with no country at all is not assumed to be Tanzania.
+  assert.equal(greenhouse.mapPosting(posting(11, { location: "Head Office", offices: [] }), settings), null);
+  assert.equal(greenhouse.mapPosting(posting(12, { location: "{{Fill In}}", offices: [] }), settings), null);
+  // A city with a Tanzania office keeps both.
+  assert.equal(greenhouse.mapPosting(posting(13, { location: "Dar es Salaam" }), settings).location, "Dar es Salaam, Tanzania");
+});
+
+test("Greenhouse: a repeated posting is saved once, with a stable ID", async () => {
+  const fetchFn = async () => response({ jobs: [posting(14), posting(14)] });
+  const first = await greenhouse.collectGreenhouseJobs(SOURCE, { fetchFn });
+  const second = await greenhouse.collectGreenhouseJobs(SOURCE, { fetchFn });
+  assert.equal(first.length, 1);
+  assert.equal(first[0].sourceId, second[0].sourceId);
+  assert.equal(normalizeJob(first[0], { source: SOURCE.id }).sourceId, "example-ngo-tanzania-14");
+});
+
+test("One Acre Fund: jobs missing from a run are not closed by the snapshot rule", () => {
+  // A dropped or unclear posting must not read as "closed" until the shared
+  // incomplete-snapshot signal exists; deadlines and listing expiry still apply.
+  assert.equal(sourceCollection("one-acre-fund-careers").authoritativeSnapshot, false);
 });

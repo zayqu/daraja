@@ -128,6 +128,40 @@ const EXISTING_SELECT = {
   moderationNote: true,
   adminEditedAt: true,
 };
+const DUPLICATE_SELECT = { ...EXISTING_SELECT, title: true, company: true };
+
+// The same vacancy is often named slightly differently by each source:
+// "Tanzania Human Resource Senior Coordinator" at "One Acre Fund - Tanzania"
+// on the employer's board, "Human Resource Senior Coordinator" at "One Acre
+// Fund" on a job board. Country words, company-type endings, punctuation and
+// a trailing "at <employer>" are not part of the position or the employer.
+const COUNTRY_WORDS = /\b(?:the\s+)?united\s+republic\s+of\s+tanzania\b|\btanzania\b/g;
+const COMPANY_ENDINGS = /\b(?:ltd|limited|plc|inc|llc|co)\b/g;
+function comparable(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(COUNTRY_WORDS, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+function comparableCompany(value) {
+  return comparable(value).replace(COMPANY_ENDINGS, " ").replace(/\s+/g, " ").trim();
+}
+function comparableTitle(title, company) {
+  let text = comparable(title);
+  const employer = comparableCompany(company);
+  if (employer) text = text.replace(new RegExp(`\\s+at\\s+${employer}(?:\\s+(?:ltd|limited|plc|inc|llc|co))?$`), "");
+  return text;
+}
+function sameVacancy(a, b) {
+  const companyA = comparableCompany(a.company);
+  const companyB = comparableCompany(b.company);
+  return Boolean(companyA) && companyA === companyB &&
+    comparableTitle(a.title, a.company) === comparableTitle(b.title, b.company);
+}
 
 function getCandidateSources(source) {
   const aliases = sourceCollection(source).sourceIdAliases;
@@ -168,21 +202,30 @@ function sameDayRange(value) {
 
 // The same vacancy published by another source: same position, same employer
 // and the same closing day (or no deadline on either side).
+// With a closing day, every active listing closing that day is compared by
+// position and employer (comparable forms above). Without one, only an
+// exact (case-insensitive) match counts, as before.
 async function findCrossSourceDuplicate(prisma, job, source) {
   if (typeof prisma?.job?.findMany !== "function") return null;
-  const candidates = await prisma.job.findMany({
+  const day = sameDayRange(job.deadline);
+  const found = await prisma.job.findMany({
     where: {
       source: { not: source },
       active: true,
       moderationStatus: { not: "REJECTED" },
-      title: { equals: job.title, mode: "insensitive" },
-      company: { equals: job.company, mode: "insensitive" },
-      deadline: sameDayRange(job.deadline),
+      ...(day
+        ? { deadline: day }
+        : {
+            title: { equals: job.title, mode: "insensitive" },
+            company: { equals: job.company, mode: "insensitive" },
+            deadline: null,
+          }),
     },
-    select: EXISTING_SELECT,
-    take: 5,
+    select: DUPLICATE_SELECT,
+    take: day ? 200 : 5,
   });
-  if (!Array.isArray(candidates) || !candidates.length) return null;
+  const candidates = Array.isArray(found) ? found.filter((candidate) => sameVacancy(candidate, job)) : [];
+  if (!candidates.length) return null;
   return candidates.reduce((best, candidate) =>
     sourcePolicy(candidate.source).precedence < sourcePolicy(best.source).precedence
       ? candidate
@@ -238,6 +281,7 @@ async function saveJobs(
     heldForReview: 0,
     preservedPublished: 0,
     blocked: 0,
+    supersededArchived: 0,
     crossSourceDuplicates: 0,
   };
   const ownPrecedence = sourcePolicy(source).precedence;
@@ -283,6 +327,25 @@ async function saveJobs(
     const existing = await findExistingJob(prisma, job, source);
 
     if (existing) {
+      // A copy saved before a more authoritative source listed the same
+      // vacancy (for example a job-board lead, once the employer's own advert
+      // is collected). The authoritative listing stays; this automatically
+      // managed, unpublished, unedited copy is archived. Copies an
+      // administrator edited, decided on or published are left as they are.
+      // (Only such copies are looked up, to keep database work small.)
+      const replaceable = !existing.adminEditedAt && !existing.moderatedById &&
+        existing.moderationStatus !== "PUBLISHED";
+      const better = replaceable ? await findCrossSourceDuplicate(prisma, job, source) : null;
+      if (better && sourcePolicy(better.source).precedence < ownPrecedence) {
+        await prisma.job.update({
+          where: { id: existing.id },
+          data: { active: false },
+          select: { id: true },
+        });
+        counts.crossSourceDuplicates += 1;
+        counts.supersededArchived += 1;
+        continue;
+      }
       await write(existing, job, decision);
       continue;
     }
@@ -358,4 +421,5 @@ module.exports = {
   getCandidateSources,
   isGenericJobTitle,
   saveJobs,
+  sameVacancy,
 };

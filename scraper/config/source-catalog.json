@@ -1959,7 +1959,8 @@
         "autoPublish": false
       },
       "collection": {
-        "authoritativeSnapshot": true
+        "authoritativeSnapshot": true,
+        "deniedStatuses": [429]
       }
     },
     {

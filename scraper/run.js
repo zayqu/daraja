@@ -422,6 +422,7 @@ if (require.main === module) {
 
 module.exports = {
   assertRunHealth,
+  deniedHttpStatus,
   getRequestedSources,
   getSourceCatalog,
   runScrapers,

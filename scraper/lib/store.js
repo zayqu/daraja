@@ -272,7 +272,7 @@ async function saveJobs(
   prisma,
   jobs,
   source,
-  { archiveEmptySnapshot = false, replay = false } = {}
+  { archiveEmptySnapshot = false, replay = false, snapshotComplete = true } = {}
 ) {
   const now = new Date();
   const counts = {
@@ -388,8 +388,10 @@ async function saveJobs(
   // Incomplete or editorially held source snapshots are not authoritative.
   // Do not use a partial verification run to archive jobs absent from it.
   // A replayed snapshot from the collection queue is older than what may be
-  // live now, so it never archives jobs that are missing from it.
-  const sourceSnapshotVerified = !replay && jobs.length > 0 &&
+  // live now, so it never archives jobs that are missing from it. Nor does a
+  // run whose reader reports it skipped postings it could not read
+  // (snapshotComplete false): a skipped posting is not a closed one.
+  const sourceSnapshotVerified = !replay && snapshotComplete && jobs.length > 0 &&
     jobs.every((job) => !(job.reviewReasons || []).length) &&
     jobs.every((job) => job.originalEvidence?.verified === true);
   const missingFromSourceArchived = sourceSnapshotVerified

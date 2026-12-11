@@ -1187,11 +1187,26 @@
     },
     {
       "id": "one-acre-fund-careers",
-      "name": "One Acre Fund Careers",
-      "url": "https://oneacrefund.org/careers",
+      "name": "One Acre Fund Tanzania Careers",
+      "url": "https://job-boards.greenhouse.io/oneacrefundtanzania",
       "category": "manufacturing,_fmcg_and_agriculture",
-      "enabled": false,
-      "adapter": null
+      "enabled": true,
+      "adapter": "greenhouse",
+      "platform": {
+        "board": "oneacrefundtanzania",
+        "countryName": "Tanzania",
+        "defaultCompanyName": "One Acre Fund Tanzania",
+        "companyNames": {
+          "One Acre Fund - Tanzania": "One Acre Fund Tanzania"
+        },
+        "sourceIdPrefix": "one-acre-fund-greenhouse"
+      },
+      "publishPolicy": {
+        "autoPublish": false
+      },
+      "collection": {
+        "authoritativeSnapshot": true
+      }
     },
     {
       "id": "heifer-international-careers",

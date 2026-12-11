@@ -165,3 +165,64 @@ test("without a closing day only an exact title and employer are possible duplic
   assert.deepEqual(prisma.lookups[0].title, { equals: official.title, mode: "insensitive" });
   assert.equal(prisma.lookups[0].deadline, null);
 });
+
+// Owner review (11 Dec 2026): general pages whose parameters contain numbers
+// were accepted as vacancy identity.
+const { compareVacancies } = require("../scraper/lib/store");
+const similar = (link) => ({ title: "Field Officer", company: "Example NGO", location: "Mwanza", description: "Field work.", sourceUrl: null, applicationUrl: link });
+const GENERAL_LINKS = [
+  "https://careers.example.com/auth/login?tenant=123",
+  "https://careers.example.com/careers?year=2026",
+  "https://careers.example.com/register?campaign=2026001",
+  "https://careers.example.com/signin?org=55501&page=2",
+  "https://careers.example.com/jobs?page=12",
+  "https://careers.example.com/vacancies/2026",
+  "https://careers.example.com/jobs/page/123",
+  "https://careers.example.com/careers?utm_campaign=8812&org_id=9921",
+];
+
+test("regression: general pages with numbers in their parameters never prove a vacancy", () => {
+  for (const link of GENERAL_LINKS) {
+    assert.equal(compareVacancies(similar(link), similar(link)), "unknown", link);
+  }
+});
+
+test("regression: such a link does not make a distinct vacancy skipped, overwritten or archived", async () => {
+  for (const link of GENERAL_LINKS) {
+    const incoming = { ...official, ...similar(link), source: "one-acre-fund-careers", sourceId: "x-1", deadline: DEADLINE, active: true };
+    const listed = { ...boardRow, ...similar(link), id: "listed-row" };
+    const prisma = fakePrisma({ others: [listed] });
+    const summary = await saveJobs(prisma, [incoming], "one-acre-fund-careers");
+    assert.equal(prisma.creates.length, 1, `saved separately: ${link}`);
+    assert.equal(prisma.updates.length, 0, `not overwritten: ${link}`);
+    assert.equal(summary.crossSourceDuplicates, 0);
+
+    const weaker = { ...incoming, source: "fursa-tanzania", sourceId: "lead-1" };
+    const authoritative = { ...listed, id: "official-row", source: "one-acre-fund-careers" };
+    const second = fakePrisma({ existing: { ...boardRow, ...similar(link) }, others: [authoritative] });
+    const archive = await saveJobs(second, [weaker], "fursa-tanzania");
+    assert.equal(archived(second), false, `not archived: ${link}`);
+    assert.equal(archive.supersededArchived, 0);
+  }
+});
+
+test("supported job-link structures still identify one vacancy", () => {
+  for (const [a, b] of [
+    ["https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392351", "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392351?gh_src=fursa"],
+    ["https://boards.greenhouse.io/acme/jobs/4002607009", "https://boards.greenhouse.io/acme/jobs/4002607009"],
+    ["https://acme.org/careers?gh_jid=4069740009", "https://acme.org/careers/?gh_jid=4069740009&utm_source=x"],
+    ["https://worldvision.wd1.myworkdayjobs.com/WorldVisionInternational/job/Arusha-Tanzania/Wash-Finance---Project-Manager_JR54483", "https://worldvision.wd1.myworkdayjobs.com/WorldVisionInternational/job/Arusha-Tanzania/Wash-Finance---Project-Manager_JR54483"],
+    ["https://jobs.smartrecruiters.com/StandardBankGroup/744000098765432", "https://jobs.smartrecruiters.com/StandardBankGroup/744000098765432?oga=true"],
+    ["https://jobs.lever.co/acme/1f2e3d4c-aaaa-bbbb-cccc-1234567890ab", "https://jobs.lever.co/acme/1f2e3d4c-aaaa-bbbb-cccc-1234567890ab/apply"],
+    ["https://krb-xjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=30025&siteid=5750&PageType=JobDetails&jobid=2304117", "https://krb-xjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?PageType=JobDetails&jobid=2304117"],
+    ["https://careers.crdbbank.co.tz/api/v1/requisitions/job-posts/2645", "https://careers.crdbbank.co.tz/api/v1/requisitions/job-posts/2645"],
+    ["https://careers.example.org/vacancies/2026-field-officer-mwanza", "https://careers.example.org/vacancies/2026-field-officer-mwanza/"],
+    ["https://careers.example.co.tz/jobs/7", "https://careers.example.co.tz/jobs/7"],
+  ]) {
+    assert.equal(compareVacancies(similar(a), similar(b)), "same", a);
+  }
+  // Different vacancies on the same structure are not the same.
+  assert.equal(compareVacancies(similar("https://careers.example.co.tz/jobs/7"), similar("https://careers.example.co.tz/jobs/8")), "unknown");
+  // Employer references still corroborate without any link.
+  assert.equal(compareVacancies({ ...similar(null), description: "Job ID: 2304117" }, { ...similar(null), description: "Vacancy no. 2304117" }), "same");
+});

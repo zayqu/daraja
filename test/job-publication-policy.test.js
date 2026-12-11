@@ -93,7 +93,7 @@ const vacancy = {
   sourceId: "credit-analyst-1",
   title: "Credit Analyst",
   company: "Akiba Commercial Bank",
-  applicationUrl: "https://careers.akibabank.co.tz/vacancies/credit-analyst-2099",
+  applicationUrl: "https://careers.akibabank.co.tz/vacancies/4512",
   description: "Assess credit applications.",
   deadline: new Date("2099-07-31T23:59:59.000Z"),
   active: true,

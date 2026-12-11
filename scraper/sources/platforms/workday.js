@@ -110,9 +110,10 @@ async function collectSummaries(settings, fetchFn) {
   return postings;
 }
 
-// A Workday posting is taken down when its end date begins in the employer's
-// time zone, so the last day to apply is the day before. Stored as that day's
-// last second in the employer's zone.
+// Workday unposts a job "after 23:59 on the previous day" (00:00 on the end
+// date) in the time zone of the job's primary location (Workday admin guide,
+// "Job Posting End Date and Time Left to Apply"). The last day to apply is the
+// day before; stored as that day's last second in the primary location's zone.
 function closingTime(endDate, utcOffset = "+03:00") {
   const match = String(endDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return null;
@@ -157,7 +158,11 @@ function mapPosting(detail, settings) {
   if (!reference) return null;
 
   const sourceUrl = new URL(info.externalUrl).toString();
-  const deadline = closingTime(info.endDate, settings.closingUtcOffset);
+  // The configured offset is only known to be right when the primary location
+  // is in the configured country. Otherwise the zone is unknown: no closing
+  // time is guessed (the snapshot still removes the job when Workday unposts it).
+  const primaryIsLocal = cleanText(info.country?.descriptor).toLowerCase() === settings.countryName.toLowerCase();
+  const deadline = primaryIsLocal ? closingTime(info.endDate, settings.closingUtcOffset) : null;
   return {
     sourceId: `${settings.sourceIdPrefix}-${reference}`,
     title: info.title,

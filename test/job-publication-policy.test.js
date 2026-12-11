@@ -112,7 +112,7 @@ test("new vacancies are stored with the publication decision", async () => {
 
 test("a less authoritative copy of a listed vacancy is not duplicated", async () => {
   const prisma = fakePrisma({
-    duplicates: [{ id: "nmb-row", source: "nmb-bank-careers", moderationStatus: "PUBLISHED" }],
+    duplicates: [{ id: "nmb-row", source: "nmb-bank-careers", moderationStatus: "PUBLISHED", title: vacancy.title, company: vacancy.company }],
   });
   const summary = await saveJobs(prisma, [vacancy], "ajiraweb");
   assert.equal(prisma.creates.length, 0);
@@ -122,7 +122,7 @@ test("a less authoritative copy of a listed vacancy is not duplicated", async ()
 
 test("a more authoritative source takes over an existing listing", async () => {
   const prisma = fakePrisma({
-    duplicates: [{ id: "board-row", source: "ajiraweb", moderationStatus: "PUBLISHED" }],
+    duplicates: [{ id: "board-row", source: "ajiraweb", moderationStatus: "PUBLISHED", title: vacancy.title, company: vacancy.company }],
   });
   const official = { ...vacancy, source: "nmb-bank-careers", sourceId: "nmb-credit-analyst" };
   const summary = await saveJobs(prisma, [official], "nmb-bank-careers");
@@ -340,7 +340,7 @@ test("a held vacancy's review note is refreshed when its reasons change", () =>
 
 test("a published vacancy from a more authoritative source is not duplicated by an auto-published copy", () =>
   withSources([{ id: "bank-careers", adapter: "bank", publishPolicy: { autoPublish: true } }, { id: "ajira", adapter: "ajira", publishPolicy: { autoPublish: true } }], async () => {
-    const prisma = fakePrisma({ duplicates: [{ id: "gov", source: "ajira", moderationStatus: "PUBLISHED" }] });
+    const prisma = fakePrisma({ duplicates: [{ id: "gov", source: "ajira", moderationStatus: "PUBLISHED", title: verifiedCandidate.title, company: verifiedCandidate.company }] });
     const { jobs } = prepareVerifiedVacancies([verifiedCandidate]);
     const summary = await saveJobs(prisma, jobs, "bank-careers");
     assert.equal(prisma.creates.length, 0);

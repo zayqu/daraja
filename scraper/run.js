@@ -255,6 +255,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           try {
             return await saveJobs(prisma, prepared.jobs, source.id, {
               archiveEmptySnapshot: sourceHealth.archiveEmptySnapshot === true,
+              snapshotComplete: sourceHealth.incompleteSnapshot !== true,
             });
           } catch (error) {
             if (!isDatabaseUnavailable(error)) throw error;
@@ -324,6 +325,12 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
             warning:
               `${sourceHealth.unresolved} of ${sourceHealth.discovered} ` +
               "discovered official vacancy links could not be resolved",
+          });
+        }
+        if (sourceHealth.incompleteSnapshot) {
+          warnings.push({
+            source: source.id,
+            warning: `${sourceHealth.skipped || "Some"} posting(s) could not be read; jobs missing from this run were not closed`,
           });
         }
         if (sourceHealth.preserveExisting && jobs.length === 0) {

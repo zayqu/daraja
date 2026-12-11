@@ -21,6 +21,7 @@ const { collectNmbJobs } = require("./sources/nmb");
 const { collectReliefWebJobs } = require("./sources/reliefweb");
 const { collectSmartRecruitersJobs } = require("./sources/platforms/smartrecruiters");
 const { collectWorkdayJobs } = require("./sources/platforms/workday");
+const { collectGreenhouseJobs } = require("./sources/platforms/greenhouse");
 const { collectVerifiedAgencyJobs } = require("./sources/verified-agency");
 const { summarizeClassifications } = require("./lib/categories");
 const {
@@ -105,6 +106,7 @@ const adapters = {
   // source's `platform` block in the catalogue.
   smartrecruiters: (source) => collectSmartRecruitersJobs(source),
   workday: (source) => collectWorkdayJobs(source),
+  greenhouse: (source) => collectGreenhouseJobs(source),
   "verified-agency": (source, { renderer }) =>
     collectVerifiedAgencyJobs(source, { render: renderer.render }),
 };

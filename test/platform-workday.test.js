@@ -116,6 +116,9 @@ test("Workday reader rejects bad settings, off-site links and closed postings", 
   assert.equal(workday.mapPosting(detail("JR3", { externalUrl: "https://evil.example.com/job/x" }), settings), null);
   assert.equal(workday.mapPosting(detail("JR4", { externalUrl: "https://other.wd1.myworkdayjobs.com/Careers/job/x" }), settings), null);
   assert.equal(workday.mapPosting(detail("JR5", { country: "Kenya" }), settings), null);
+  const abroad = workday.mapPosting(detail("JR7", { country: "United Kingdom", additionalLocations: ["Dar es Salaam, Tanzania"], endDate: "2026-12-15" }), settings);
+  assert.equal(abroad.deadline, null, "primary location elsewhere: its closing zone is unknown, so no time is guessed");
+  assert.equal(abroad.originalEvidence.deadlineVerified, false);
   const closed = detail("JR6");
   closed.jobPostingInfo.canApply = false;
   assert.equal(workday.mapPosting(closed, settings), null);

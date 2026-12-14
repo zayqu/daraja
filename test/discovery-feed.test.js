@@ -18,18 +18,110 @@ test("SBC-style email vacancy retains position, employer, source and deadline fo
   assert.equal(job.sourceUrl, "https://fursa.co.tz/job/sbc-marketing/");
   assert.equal(job.deadline.toISOString().slice(0, 10), "2026-11-19");
   assert.equal(job.type, "FULL_TIME");
-  assert.match(job.description, /administrator must verify/);
+  assert.match(job.description, /Job position\n+Digital Marketing Professional/);
+  assert.doesNotMatch(job.description, /Discovery lead|administrator must verify/);
   const prepared = prepareVerifiedVacancies([job], NOW);
   assert.equal(prepared.held.length, 1);
   assert.equal(decidePublication(prepared.jobs[0], SOURCE.id).status, "PENDING_REVIEW");
   assert.equal(job.originalEvidence, null);
 });
-test("discovery preserves no-deadline leads without inventing a date or full copied description", () => {
+test("discovery keeps available source details in a draft without inventing a deadline", () => {
   const [job] = parse(feed(item({content:'<p>A lengthy original employer description that must not be copied into a public job.</p>'})));
   assert.equal(job.deadline, null);
   assert.equal(job.applicationUrl, null);
-  assert.doesNotMatch(job.description, /lengthy original/);
+  assert.match(job.description, /lengthy original/);
+  assert.doesNotMatch(job.description, /Application deadline|verified vacancy|official notice/);
   assert.equal(decidePublication(job, SOURCE.id).status, "PENDING_REVIEW");
+});
+
+function cafeAdvert() {
+  return `<h1>Front of House Team Member at Example Café</h1>
+    <p><strong>Organization:</strong> Example Café<br>
+    <strong>Position:</strong> Front of House Team Member<br>
+    <strong>Location:</strong> Shinyanga<br>
+    <strong>Employment Type:</strong> Full-Time</p>
+    <h2>Job Overview</h2><p>Help guests enjoy their visit and keep the café welcoming.</p>
+    <h2>Key Responsibilities</h2><ul>
+      <li>Greet guests and answer their questions.</li>
+      <li>Prepare the drinks ordered by guests.</li>
+      <li>Serve food and beverages at tables.</li>
+      <li>Clear tables after guests leave.</li>
+      <li>Keep the dining area and work spaces clean.</li>
+      <li>Cash handling.</li></ul>
+    <h2>Qualifications &amp; Requirements</h2>
+    <p>Experience in hospitality is preferred, though not necessary; training is provided.</p>
+    <p>Availability: Work Monday–Sunday between 5:00 AM and 9:00 PM.</p>
+    <h2>What Example Café Offers</h2><ul>
+      <li>Flexible shifts around study commitments.</li>
+      <li>Training and opportunities to develop within the team.</li></ul>
+    <h2>How to Apply</h2><p>Send your application through the employer's careers portal.</p>
+    <a href="https://careers.example.co.tz/jobs/3254">Apply online</a>`;
+}
+
+test("full café advert becomes a complete structured draft, keeping every duty and requirement", () => {
+  const [job] = parse(feed(item({ title: "Front of House Team Member Job Vacancy at Example Café", company: "Example Café", content: cafeAdvert() })));
+  assert.match(job.description, /Job position\n+Front of House Team Member/);
+  assert.match(job.description, /Hiring organization\n+Example Café/);
+  assert.match(job.description, /Responsibilities\n/);
+  assert.match(job.description, /Qualifications\n/);
+  assert.match(job.description, /Benefits\n/);
+  assert.match(job.description, /Working hours\n/);
+  assert.match(job.description, /Application requirements\n/);
+  for (const detail of ["Keep the dining area and work spaces clean.", "Cash handling.", "preferred, though not necessary", "Monday–Sunday between 5:00 AM and 9:00 PM", "Flexible shifts around study commitments", "employer's careers portal"]) {
+    assert.ok(job.description.includes(detail), detail);
+  }
+  assert.equal(job.deadline, null);
+  assert.equal(job.applicationUrl, "https://careers.example.co.tz/jobs/3254");
+  assert.doesNotMatch(job.description, /Discovery lead|administrator must verify|verified vacancy|official notice|<[^>]+>|https:\/\//);
+  assert.equal(job.originalEvidence, null);
+  assert.equal(prepareVerifiedVacancies([job], NOW).held.length, 1);
+});
+
+test("description drafts retain whole requirements and do not confuse optional experience with a minimum", () => {
+  const detail = "Applicants may demonstrate their skills through study, voluntary work, personal projects, or employment; previous paid experience is optional and no particular number of years is required.";
+  const [job] = parse(feed(item({ content: `<h2>Qualifications and Requirements</h2><p>${detail}</p>` })));
+  assert.ok(job.description.includes(detail));
+  assert.doesNotMatch(job.description, /…/);
+  assert.equal(job.experienceMinYears, null);
+  assert.equal(job.experienceMaxYears, null);
+});
+
+test("feed metadata and promotional markup do not become job duties or verification claims", () => {
+  const content = cafeAdvert() + '<script>stolenCredentials()</script><div class="code-block">Buy a premium CV package.</div><nav>Other unrelated vacancies</nav>';
+  const [job] = parse(feed(item({ content })));
+  assert.doesNotMatch(job.description, /Organization:|Position:|Employment Type:|stolenCredentials|premium CV|unrelated vacancies/);
+  assert.match(job.description, /Keep the dining area/);
+});
+
+test("descriptions and moderation notes remain separate, even when source automatic publication is enabled", () => {
+  const source = { ...SOURCE, publishPolicy: { ...SOURCE.publishPolicy, autoPublish: true } };
+  const [job] = parse(feed(item({ content: cafeAdvert() + '<p>Application Deadline: 19 November 2026</p>' })), source);
+  assert.match(job.description, /Application deadline\n+19 November 2026/);
+  assert.doesNotMatch(job.description, /must verify|Needs review|Discovery lead/);
+  assert.ok(job.reviewReasons.some(reason => /original employer|employer notice/.test(reason)));
+  const { configurePolicy } = require("../scraper/lib/job-policy");
+  try {
+    configurePolicy({ sources: [source] });
+    assert.equal(decidePublication(prepareVerifiedVacancies([job], NOW).jobs[0], source.id).status, "PENDING_REVIEW");
+  } finally {
+    configurePolicy({ sources: require("../scraper/config/source-catalog.json").sources });
+  }
+});
+
+test("full source content stays within a bounded feed read and refreshes the same source identity", () => {
+  const [first] = parse(feed(item()));
+  const [refreshed] = parse(feed(item({ content: cafeAdvert() })));
+  assert.equal(refreshed.sourceId, first.sourceId);
+  assert.match(refreshed.description, /Keep the dining area/);
+});
+
+test("numeric requirements and shift times are retained, while an empty source stays flagged", () => {
+  const [job] = parse(feed(item({ content: '<h2>Requirements</h2><ul><li>2 years of experience in a related role.</li><li>5:00 AM starts are part of the working schedule.</li></ul>' })));
+  assert.match(job.description, /2 years of experience/);
+  assert.match(job.description, /5:00 AM starts/);
+  const [empty] = parse(feed(item({ content: '<p>Application Deadline: 19 November 2026</p><a href="mailto:jobs@example.co.tz">Apply</a>' })));
+  assert.match(empty.reviewReasons.join(" "), /does not include a substantive role description/);
+  assert.doesNotMatch(empty.description, /Job description|• Apply/);
 });
 test("expired, non-vacancy, missing employer, foreign and off-board records are excluded", () => {
   const result = parse(feed([

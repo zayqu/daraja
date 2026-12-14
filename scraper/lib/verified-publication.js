@@ -45,9 +45,9 @@ function validateVacancy(job, now = new Date()) {
   return { eligible: reasons.length === 0, reasons };
 }
 
-// Uniform editorial structure; position-specific evidence is taken from each
-// verified original. This deterministic formatter does not claim to be a
-// semantic paraphraser and never invents duties, credentials, or salaries.
+// Shared editorial structure. Verified notices use bounded source excerpts;
+// discovery drafts retain supplied details for editing without asserting
+// verification. This formatter does not perform semantic paraphrasing.
 const SECTION_RULES = [
   ["Responsibilities", /^(?:principal\s+)?(?:duties(?:\s+and\s+responsibilities)?|responsibilities|key\s+accountabilities|tasks)\s*:?\s*$/i],
   ["Qualifications", /^(?:minimum\s+|required\s+)?(?:qualifications?(?:\s+required)?|education|academic\s+requirements|knowledge\s+and\s+skills|skills\s+and\s+qualifications)\s*:?\s*$/i],
@@ -55,34 +55,46 @@ const SECTION_RULES = [
   ["Application instructions", /^(?:how\s+to\s+apply|application\s+(?:procedure|instructions|process|method)|submission\s+instructions)\s*:?\s*$/i],
   ["Role summary", /^(?:job\s+purpose|job\s+description|job\s+summary|role\s+(?:overview|purpose|summary)|position\s+summary)\s*:?\s*$/i],
 ];
-function sectionFor(value) {
+// Discovery drafts retain the supplied details for editing. Their headings
+// may be more varied than the verified adapters' normalised source text.
+const DISCOVERY_SECTION_RULES = [
+  ["Responsibilities", /^(?:key|main|principal)\s+(?:duties(?:\s+(?:and|&)\s+responsibilities)?|responsibilities|accountabilities)\s*:?$/i],
+  ["Qualifications", /^(?:(?:key|minimum|required)\s+)?(?:requirements|qualifications?(?:\s+(?:and|&)\s+(?:requirements|experience|skills))?)\s*:?$/i],
+  ["Role summary", /^(?:job\s+overview|about\s+.+)\s*:?$/i],
+  ["Benefits", /^(?:benefits|what\s+.+\s+offers?|remuneration(?:\s+(?:and|&)\s+benefits)?)\s*:?$/i],
+  ["Working hours", /^(?:availability|working\s+hours|work\s+schedule)\s*:?$/i],
+  ["Additional information", /^additional\s+information\s*:?$/i],
+  ["Contact information", /^(?:company\s+)?contact\s+(?:information|details)\s*:?$/i],
+];
+function sectionFor(value, discovery = false) {
   const heading = String(value || "").replace(/[\s:#]+$/, "").trim();
-  return SECTION_RULES.find((entry) => entry[1].test(heading))?.[0] || null;
+  const rules = discovery ? [...DISCOVERY_SECTION_RULES, ...SECTION_RULES] : SECTION_RULES;
+  return rules.find((entry) => entry[1].test(heading))?.[0] || null;
 }
 function cleanFact(value) {
-  return String(value || "").replace(/^[\s•*\-–—\d.)]+/, "")
+  return String(value || "").replace(/^\s*(?:[•*]\s*|[\-–—]\s+|\d{1,3}[.)]\s+)/, "")
     .replace(/\s+/g, " ").trim();
 }
-function sourceFacts(description) {
+function sourceFacts(description, discovery = false) {
   const sections = new Map();
   let current = "Role summary";
   for (const rawLine of String(description || "").split(/\n+/)) {
     const line = rawLine.trim();
     if (!line) continue;
-    const heading = sectionFor(line);
+    const heading = sectionFor(line, discovery);
     if (heading) {
       current = heading;
       continue;
     }
     const inline = line.match(/^([^:]{3,38}):\s+(.+)$/);
-    const inlineSection = inline && sectionFor(inline[1]);
+    const inlineSection = inline && sectionFor(inline[1], discovery);
     if (inlineSection) current = inlineSection;
     const fact = cleanFact(inlineSection ? inline[2] : line);
-    if (!fact || fact.length < 15 ||
-      /^(?:apply\s+now|click\s+here|read\s+more|login\s+to\s+apply)$/i.test(fact)) continue;
+    if (!fact || (!discovery && fact.length < 15) ||
+      /^(?:apply(?:\s+(?:now|online))?|click\s+here|read\s+more|login\s+to\s+apply)$/i.test(fact)) continue;
     const bucket = sections.get(current) || [];
     const excerpt = fact.split(/\s+/).slice(0, 24).join(" ").replace(/[,;:\s]+$/, "");
-    const snippet = excerpt + (fact.length > excerpt.length ? "…" : "");
+    const snippet = discovery ? fact : excerpt + (fact.length > excerpt.length ? "…" : "");
     if (!bucket.some((existing) => existing.toLowerCase() === snippet.toLowerCase())) {
       bucket.push(snippet);
       sections.set(current, bucket);
@@ -90,12 +102,12 @@ function sourceFacts(description) {
   }
   return sections;
 }
-function originalEditorialSummary(job) {
+function originalEditorialSummary(job, { discovery = false } = {}) {
   const company = String(job.company).trim();
   const title = String(job.title).trim();
   const location = String(job.location || "").trim();
   const deadline = job.deadline instanceof Date ? job.deadline : parseDeadline(job.deadline);
-  const closing = new Intl.DateTimeFormat("en-GB", {
+  const closing = deadline && new Intl.DateTimeFormat("en-GB", {
     day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
   }).format(deadline);
   const type = {
@@ -103,27 +115,32 @@ function originalEditorialSummary(job) {
     INTERNSHIP: "Internship", FREELANCE: "Freelance",
   }[job.type];
   const count = Number(job.openings);
-  const sections = sourceFacts(job.description);
+  const sections = sourceFacts(job.description, discovery);
   const lines = ["Job position", title, "", "Hiring organization", company];
   if (location) lines.push("", "Job location", location);
   if (type) lines.push("", "Employment type", type);
   if (Number.isInteger(count) && count > 0) lines.push("", "Number of positions", String(count));
   lines.push("", "Job overview",
-    company + " is inviting applications for " + title + (location ? " in " + location : "") + ". The role is advertised in the organization's verified vacancy notice.");
-  for (const name of ["Role summary", "Responsibilities", "Qualifications", "Experience"]) {
+    company + " is inviting applications for " + title + (location ? " in " + location : "") +
+    (discovery ? "." : ". The role is advertised in the organization's verified vacancy notice."));
+  const sectionNames = ["Role summary", "Responsibilities", "Qualifications", "Experience",
+    ...(discovery ? ["Working hours", "Benefits", "Additional information", "Contact information"] : [])];
+  for (const name of sectionNames) {
     const facts = sections.get(name) || [];
     if (!facts.length) continue;
     lines.push("", name === "Role summary" ? "Job description" : name);
-    for (const fact of facts.slice(0, 4)) lines.push("• From the official notice: " + fact);
+    for (const fact of discovery ? facts : facts.slice(0, 4)) {
+      lines.push(discovery ? "• " + fact : "• From the official notice: " + fact);
+    }
   }
-  lines.push("", "Application deadline", closing);
+  if (closing) lines.push("", "Application deadline", closing);
   // The page's existing Apply button owns the application URL. Only display
-  // additional employer requirements when verified instructions exist.
+  // additional requirements only when the source supplies instructions.
   const instructions = sections.get("Application instructions") || [];
   if (instructions.length) {
     lines.push("", "Application requirements");
-    for (const fact of instructions.slice(0, 3)) {
-      lines.push("• As stated in the official notice: " + fact);
+    for (const fact of discovery ? instructions : instructions.slice(0, 3)) {
+      lines.push(discovery ? "• " + fact : "• As stated in the official notice: " + fact);
     }
   }
   return lines.join("\n");

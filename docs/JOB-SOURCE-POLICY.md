@@ -321,10 +321,21 @@ policy; its older automatic publication and Frappe expansion are not enabled.
 Fursa is secondary discovery evidence, never original verification. Every lead
 retains its Fursa URL, position, stated employer/location/type/deadline and
 application candidate, including email-only applications. Unknown deadlines
-remain null. The stored description is an original factual review summary, not
-a copy of the article. Payment-risk wording is preserved for existing rejection
-rules. Every lead carries mandatory review reasons even if an admin changes
-the source auto-publish setting. Existing duplicate and moderation protection apply.
+remain null. The reader extracts the available role text from the feed and
+uses the shared editorial formatter to create an internal Daraja-format draft.
+Duties, requirements, experience, working hours, benefits and application
+instructions are retained without the verified summary's excerpt limits.
+Repeated metadata, scripts, navigation and advertising markup are removed.
+Discovery and verification instructions belong in `reviewReasons` (saved as
+the moderation note), never in the vacancy description. A missing source body
+gets an explicit review reason rather than being hidden by template text.
+
+The draft is not a claim of original-source verification, a full semantic
+paraphrase, or permission to republish an entire third-party advert. The
+existing employer-evidence and editorial checks still apply before publication.
+Payment-risk wording remains available to the existing rejection rules. Every
+lead carries mandatory review reasons even if an admin changes the source
+auto-publish setting. Existing duplicate and moderation protection apply.
 
 No board-supplied application link is fetched or media-enriched. Missing leads
 in later feed windows never archive existing records. HTTP errors, malformed
@@ -332,6 +343,15 @@ feeds and redirects fail visibly; one feed request has a 30-second timeout.
 Fursa's public robots.txt was inspected on 16 November 2026 and has an empty
 Disallow directive for User-agent: *. This is discovery of factual metadata only;
 it is not a claim of permission to republish third-party descriptions.
+
+Read-only recheck on 14 December 2026: robots.txt still has an empty Disallow;
+the configured 30-item feed supplies full role text. The user-reported Dôme
+Front of House advert is present in that feed. Its employer link states DOME
+MIRRABOOKA and describes a Western Australian business, while Fursa labels the
+role Shinyanga. It remains unverified; no Tanzania eligibility or deadline is
+invented. The normal source-ID refresh can replace old placeholders for leads
+still in the feed, preserving administrator edits and decisions. This change
+does not backfill leads outside the current feed window or bulk-publish them.
 
 Production acceptance: the hourly runner reports Fursa discoveries, new leads
 enter PENDING_REVIEW (or REJECTED for detected fees), approved existing vacancies

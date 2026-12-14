@@ -1,6 +1,15 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 10 December 2026
+Last updated: 14 December 2026
+
+## 14 December 2026: Fursa description drafts (prepared, not deployed)
+
+- Reproduced the missing-description report using the live WP Job Manager RSS feed and the owner's Dôme Front of House Team Member URL. The feed already contains the full role text; `parseDiscoveryFeed` discarded it and saved only an internal verification note.
+- The existing reader now extracts the supplied body and sends it through the existing shared editorial formatter in discovery-draft mode. Duties, requirements, experience, hours, benefits and application instructions are kept in Daraja's sections; short facts, numeric requirements and long qualifications are preserved. Source metadata, scripts, navigation and advertising markup are excluded. Verification instructions live in review reasons/moderation notes, outside candidate text. A genuinely missing source body stays explicitly flagged.
+- A draft does not supply original employer evidence or a full semantic paraphrase. No deadline, requirement or verification claim is invented. Fursa still requires review even when automatic publication is enabled; fee rejection, safe links, stable source IDs, protection of administrator edits/decisions and preservation of missing-feed records remain in place. No schema, dependency, cron, source setting or production-data change.
+- Read-only acceptance against the captured live 30-item feed: 28 current leads, 28 held for verification, zero descriptions containing the old internal note. The owner's sample retains all five duties plus qualifications, optional experience, hours, benefits and application instructions. It has no stated deadline. Its employer advert identifies DOME MIRRABOOKA and a Western Australian business, conflicting with Fursa's Shinyanga label; it was not published or marked verified.
+- Validation: seven regressions failed against the old reader before implementation. All 606 repository tests, ESLint, Prisma validation, deploy-script syntax, production webpack build and diff checks pass after Prisma client generation; live-feed parsing and source-identity checks pass. The build used no production database (its optional reads reported connection refusal). GitHub validation is recorded in the pull request. A live collector request from this workspace stops at its DNS guard (`URL host could not be resolved`); the feed was obtained read-only over HTTPS and parsed without changing that guard.
+- Release boundary: this branch is based on current master `a4a7e67`; pending #286/#287 are separate. No merge or deployment yet. On an approved normal run, unedited leads still inside the current feed window refresh in place; older leads outside that window need a separate bounded backfill. Automatic employer-page verification remains the remaining Phase 3.5 work.
 
 ## 10 December 2026: discovery review workflow implementation
 

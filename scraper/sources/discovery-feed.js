@@ -1,8 +1,9 @@
 const cheerio = require("cheerio");
 const { SCRAPER_USER_AGENT } = require("../lib/runtime-config");
 const { cleanText, deduplicateJobs, mapEmploymentType, parseDeadline } = require("../lib/jobs");
-const { feeSignal } = require("../lib/job-policy");
 const { extractDeadline } = require("./ajiraweb");
+const { htmlToLines } = require("../lib/source-page");
+const { originalEditorialSummary } = require("../lib/verified-publication");
 const urlSafety = require("../../lib/url-safety.cjs");
 
 // Adapted from source-learning (PR #186). A discovery board supplies leads,
@@ -45,6 +46,12 @@ function mailtoFrom(html) {
     .replace(/^mailto:/i, "").split("?")[0].trim();
   return /^[^\s@?&#%]+@[^\s@?&#%]+\.[^\s@?&#%]+$/.test(email) ? `mailto:${email}` : null;
 }
+function descriptionFrom(html) {
+  const $ = cheerio.load(html || "");
+  $("script, style, noscript, template, svg, iframe, nav, header, footer, form, h1, .code-block, .heateor_sss_sharing_container, .sharedaddy, ins.adsbygoogle").remove();
+  const metadata = /^(?:organi[sz]ation|company|employer|position|job\s+title|location|work\s+station|employment\s+type|job\s+type|job\s+category|date\s+posted|application\s+(?:link|method|deadline)|closing\s+date|deadline)\s*:/i;
+  return htmlToLines($.html()).filter(line => !metadata.test(line)).join("\n");
+}
 function parseDiscoveryFeed(xml, source, { now = new Date() } = {}) {
   const $ = cheerio.load(xml, { xmlMode: true });
   if (!$("rss > channel").length) throw new Error("Discovery response is not an RSS job feed");
@@ -68,17 +75,16 @@ function parseDiscoveryFeed(xml, source, { now = new Date() } = {}) {
     // Unknown country is reviewable; explicit non-Tanzania locations are excluded.
     if (!title || !company || (deadline && deadline < now) || /\b(?:kenya|nairobi|uganda|kampala|nigeria|lagos|rwanda|kigali)\b/i.test(location)) { skipped += 1; return; }
     const applicationUrl = mailtoFrom(content) || officialLinkFrom(content, article.toString());
-    const fee = feeSignal(text);
-    const description = [
-      `Discovery lead: ${title} at ${company}${location ? ` in ${location}` : ""}.`,
-      "An administrator must verify the original employer notice, application destination, closing date and final description before publication.",
-      ...(fee ? [`Candidate-payment risk found in source: ${fee}`] : []),
-    ].join("\n");
-    jobs.push({ title, company, location: location || "Tanzania", deadline: deadlineText, description,
+    const description = descriptionFrom(content);
+    const job = { title, company, location: location || "Tanzania", deadline: deadlineText, description,
       type: mapEmploymentType(itemText(node, "job_listing:job_type")),
       sourceUrl: article.toString(), applicationUrl,
-      reviewReasons: ["secondary discovery lead; original employer notice and editorial content require administrator verification"],
-    });
+      reviewReasons: ["secondary discovery lead; original employer notice and editorial draft require administrator verification",
+        ...(description.length < 80 ? ["source feed does not include a substantive role description"] : [])],
+    };
+    // Formatting never makes a secondary advert original-source evidence.
+    // Keep verification instructions in reviewReasons, outside candidate text.
+    jobs.push({ ...job, description: originalEditorialSummary({ ...job, deadline }, { discovery: true }) });
   });
   const result = deduplicateJobs(jobs, { source: source.id, baseUrl: source.url, now });
   Object.defineProperty(result, "health", { value: {

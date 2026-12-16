@@ -79,7 +79,7 @@ test("Runner wiring: probe first, replay before scraping, queue on outage, never
   assert.match(run, /queue\.replay = await drainQueue\(prisma, saveJobs\)/);
   assert.match(run, /if \(!isDatabaseUnavailable\(error\)\) throw error;/);
   assert.match(run, /if \(!dryRun && !offline && summaries\.length\)/, "no alert emails while offline");
-  assert.match(store, /const sourceSnapshotVerified = !replay && jobs\.length > 0/);
+  assert.match(store, /const sourceSnapshotVerified = !replay && snapshotComplete && jobs\.length > 0/);
   const workflow = fs.readFileSync(path.join(__dirname, "..", ".github/workflows/job-source-scrapers.yml"), "utf8");
   assert.match(workflow, /actions\/cache\/restore@v4/);
   assert.match(workflow, /actions\/cache\/save@v4/);

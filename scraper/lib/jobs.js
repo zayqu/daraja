@@ -289,14 +289,23 @@ function normalizeJob(rawJob, defaults = {}) {
   return { ...job, sourceId: cleanText(rawJob.sourceId) || getSourceId(job, baseUrl) };
 }
 
+// The result also reports how many raw jobs could not be normalised (no
+// title or employer, for example) as a non-enumerable `rejected` count, so a
+// reader can tell an unread advert from a closed one.
 function deduplicateJobs(rawJobs, defaults = {}) {
   const jobs = new Map();
+  let rejected = 0;
   for (const rawJob of rawJobs) {
     const job = normalizeJob(rawJob, defaults);
-    if (!job) continue;
+    if (!job) {
+      rejected += 1;
+      continue;
+    }
     jobs.set(job.sourceId, job);
   }
-  return [...jobs.values()];
+  const result = [...jobs.values()];
+  Object.defineProperty(result, "rejected", { value: rejected, enumerable: false });
+  return result;
 }
 
 module.exports = {

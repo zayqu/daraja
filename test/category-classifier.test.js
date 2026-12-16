@@ -67,6 +67,15 @@ const CASES = [
   ["Bar / Lounge Supervisor", "Hospitality & Tourism"],
   ["Pole & Fiber Installation Supervisor", "Technology"],
   ["Warehouse Workers", "Logistics & Transport"],
+  // Health-and-safety (HSE) roles: workplace protection, not medical care
+  // (owner decision, 16 Dec 2026).
+  ["Health, Safety and Environment (HSE) Officer", "Security & Protective Services"],
+  ["Health & Safety Officer", "Security & Protective Services"],
+  ["Health and Safety Advisor", "Security & Protective Services"],
+  ["Safety Officer", "Security & Protective Services"],
+  ["Safety Attendant", "Security & Protective Services"],
+  ["Occupational Health and Safety Coordinator", "Security & Protective Services"],
+  ["Registered Nurse - Occupational Health Clinic", "Health"],
   // Entry level: the kind of opportunity stays decisive
   ["Graduate Trainee - Finance", "Internships & Graduate Programs"],
   ["Finance Intern", "Internships & Graduate Programs"],

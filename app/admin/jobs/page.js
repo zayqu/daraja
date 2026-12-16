@@ -20,7 +20,7 @@ const STATUS_FILTERS = [
   ["", "All jobs"],
   ["live", "Live"],
   ["PENDING_REVIEW", "Needs review"],
-  ["closed", "Closed (past deadline)"],
+  ["closed", "Closed"],
   ["REJECTED", "Rejected"],
   ["ARCHIVED", "Archived"],
 ];

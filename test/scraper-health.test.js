@@ -26,7 +26,22 @@ test("expired vacancies are archived independently of source availability", asyn
 
   assert.equal(await archiveExpiredJobs(prisma, now), 3);
   assert.deepEqual(calls[0], {
-    where: { active: true, OR: [{ deadline: { lt: now } }, { deadline: null, listingExpiresAt: { lt: now } }] },
+    where: {
+      active: true,
+      OR: [
+        { deadline: { lt: now } },
+        { deadline: null, listingExpiresAt: { lt: now } },
+        // A vacancy in review past its deadline or its 14-day listing window.
+        {
+          moderationStatus: "PENDING_REVIEW",
+          OR: [
+            { deadline: { lt: now } },
+            { deadline: null, listingExpiresAt: { lt: now } },
+            { deadline: null, listingExpiresAt: null, createdAt: { lt: new Date("2026-07-13T21:00:00.000Z") } },
+          ],
+        },
+      ],
+    },
     data: { active: false },
   });
 });

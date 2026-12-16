@@ -1,6 +1,15 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 14 December 2026
+Last updated: 16 December 2026
+
+## 16 December 2026: system acceptance matrix and shared closing corrections (prepared, not deployed)
+
+- Owner instruction: hold draft #292 (admin platform selection) and test the scraper as one connected system before any further release. #292 stays a draft, unmerged and undeployed.
+- New `test/system-acceptance.test.js` runs the real readers, verification, classification, duplicate handling, `saveJobs`, `saveOptions`, `deniedHttpStatus` and `archiveExpiredJobs` against an in-memory job table (`test/helpers/memory-prisma.cjs`) and then checks what an administrator and the public would see (view rules asserted against `lib/admin-queue.js` and `app/admin/jobs/page.js`). Sources: Greenhouse (One Acre Fund), Workday (World Vision, with full-length adverts held for originality review as in production), SmartRecruiters (Standard Bank, automatic publication), an ordinary website (verified-agency) and the Fursa discovery feed. Stages per source: first collection, identical refresh, admin edit and decision, employer removes an advert, run with an unreadable advert, refused run, closing date passes; plus cross-source duplicates with and without evidence, an admin-published job the employer removes, a truncated Workday list and an ordinary website with held jobs.
+- Two shared defects found and proved by the matrix (both failed before the fix):
+  1. Employer-removed vacancies never closed on sources whose adverts are held for review (World Vision, One Acre Fund): any held job disabled closing for the whole run. Platform readers now report `completeSnapshot` only when they listed and read every advert (Greenhouse single response; Workday and SmartRecruiters only when paging ended before the page limit; a cut-short list is now marked incomplete). `saveJobs` treats such a run as authoritative even with held jobs: a held advert is still listed, so it stays open. Ordinary websites and feeds keep the old rule and never close by absence when anything is held.
+  2. A pending job closed because the employer removed it, or because its title is a generic heading, stayed in "Needs review" (only `active` was set; the queue ignores `active`), the same class of defect as #291. Both paths now archive untouched pending jobs with a reason note; jobs an administrator edited or decided only become inactive and keep their status.
+- Validation: 655/655 repository tests and ESLint pass. No schema, dependency, cron, source setting or production-data change.
 
 ## 14 December 2026: Fursa description drafts (prepared, not deployed)
 

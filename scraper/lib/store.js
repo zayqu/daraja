@@ -628,6 +628,7 @@ async function saveJobs(
 }
 
 module.exports = {
+  closeJobs,
   archiveExpiredJobs,
   expireFeaturedJobs,
   archiveGenericJobTitles,

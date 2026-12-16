@@ -2,7 +2,20 @@ const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
 const { createJobWithPositionSlug } = require("../../lib/job-slug");
 const { decidePublication, sourceCollection, sourcePolicy } = require("./job-policy");
-const { closedListingWhere } = require("../../lib/listing-expiry");
+const { closedListingWhere, reviewClosedWhere } = require("../../lib/listing-expiry");
+
+// Open jobs whose time is up: a published listing past its deadline or
+// listing expiry, or a vacancy in review past its deadline or its 14-day
+// listing window (it can no longer be published without a deadline).
+function expiredWhere(now) {
+  return {
+    active: true,
+    OR: [
+      ...closedListingWhere(now).OR,
+      { moderationStatus: "PENDING_REVIEW", ...reviewClosedWhere(now) },
+    ],
+  };
+}
 
 
 function createPrismaClient() {
@@ -90,7 +103,7 @@ async function archiveExpiredJobs(prisma, now = new Date()) {
   const result = await prisma.job.updateMany({
     // Official deadline passed, or (no official deadline) the internal
     // listing expiry passed. Archived jobs keep their public URL as "closed".
-    where: { active: true, ...closedListingWhere(now) },
+    where: expiredWhere(now),
     data: { active: false },
   });
   return result.count;
@@ -573,7 +586,7 @@ async function saveJobs(
   }
 
   const expired = await prisma.job.updateMany({
-    where: { source, active: true, ...closedListingWhere(now) },
+    where: { source, ...expiredWhere(now) },
     data: { active: false },
   });
   // Incomplete or editorially held source snapshots are not authoritative.

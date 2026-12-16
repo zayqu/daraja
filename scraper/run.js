@@ -125,6 +125,7 @@ function saveOptions(sourceHealth = {}) {
   return {
     archiveEmptySnapshot: sourceHealth?.archiveEmptySnapshot === true,
     snapshotComplete: sourceHealth?.incompleteSnapshot !== true,
+    completeSnapshot: sourceHealth?.completeSnapshot === true,
   };
 }
 

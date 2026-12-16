@@ -27,7 +27,12 @@ const { SCRAPER_USER_AGENT } = require("./runtime-config");
 const workday = require("../sources/platforms/workday");
 const greenhouse = require("../sources/platforms/greenhouse");
 const smartrecruiters = require("../sources/platforms/smartrecruiters");
-const { parseDeadline } = require("./jobs");
+const oracle = require("../sources/platforms/oracle");
+const { getJobPostingJson, pageIsClosed } = require("../sources/verified-agency");
+const { aggregatorHostsFromCatalog, isIndependentEvidenceUrl } = require("../../lib/listing-expiry");
+const { getSourceCatalog } = require("./source-settings");
+const cheerio = require("cheerio");
+const { cleanText, parseDeadline } = require("./jobs");
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const DEFAULT_BUDGET = 20; // platform reads per run, shared by all leads
@@ -59,11 +64,91 @@ function postingTarget(link) {
     return { adapter: "greenhouse", url: `https://boards-api.greenhouse.io/v1/boards/${settings.board}/jobs/${id}?content=true`, settings };
   }
   if (url.hostname.toLowerCase() === "jobs.smartrecruiters.com") {
-    const [company, id] = url.pathname.split("/").filter(Boolean);
-    if (!/^[A-Za-z0-9_-]{2,100}$/.test(company || "") || !/^\d{6,20}$/.test(id || "")) return null;
+    const [company, posting] = url.pathname.split("/").filter(Boolean);
+    // Posting links carry the id alone or followed by a title slug.
+    const id = String(posting || "").match(/^(\d{6,20})(?:-[A-Za-z0-9-]+)?$/)?.[1];
+    if (!/^[A-Za-z0-9_-]{2,100}$/.test(company || "") || !id) return null;
     return { adapter: "smartrecruiters", url: `${smartrecruiters.apiRoot(company)}/${id}`, settings: { company } };
   }
+  const oraclePosting = oracle.detectOraclePosting(url.toString());
+  if (oraclePosting) return { adapter: "oracle", url: oracle.postingApiUrl(oraclePosting), settings: oraclePosting };
   return null;
+}
+
+// An employer's own website page (Phase 3.5 slice 2): https, not a job board,
+// social network, messaging app, link shortener or a recruitment platform
+// Daraja has no reader for. The same evidence rule as the publish step.
+let aggregatorHosts = null;
+function websiteTarget(link) {
+  let url;
+  try {
+    url = new URL(String(link || ""));
+  } catch {
+    return null;
+  }
+  aggregatorHosts ||= aggregatorHostsFromCatalog(getSourceCatalog());
+  if (url.protocol !== "https:" || !isIndependentEvidenceUrl(url.toString(), aggregatorHosts)) return null;
+  if (urlSafety.hostMatches(url.hostname.toLowerCase().replace(/^www\./, ""), urlSafety.RECRUITMENT_PLATFORM_HOSTS)) return null;
+  return url.toString();
+}
+
+// The advert's structured job posting (schema.org JobPosting, as JSON-LD or
+// microdata), reduced to the facts used here. null when the page has none.
+function structuredPosting(html) {
+  const json = getJobPostingJson(html);
+  if (json) {
+    const org = json.hiringOrganization;
+    const place = [].concat(json.jobLocation || []).map((entry) => entry?.address || {})[0] || {};
+    return {
+      title: cleanText(json.title),
+      company: cleanText(typeof org === "string" ? org : org?.name),
+      country: cleanText(typeof place.addressCountry === "string" ? place.addressCountry : place.addressCountry?.name),
+      locality: cleanText(place.addressLocality),
+      validThrough: cleanText(json.validThrough),
+      description: htmlToText(json.description),
+    };
+  }
+  const $ = cheerio.load(html || "");
+  const scope = $('[itemtype*="schema.org/JobPosting"]').first();
+  const root = scope.length ? scope : $.root();
+  const prop = (name) => {
+    const node = root.find(`[itemprop="${name}"]`).first();
+    return cleanText(node.attr("content") || node.attr("datetime") || node.text());
+  };
+  const title = prop("title");
+  if (!title || !(scope.length || prop("validThrough") || prop("hiringOrganization"))) return null;
+  const orgNode = root.find('[itemprop="hiringOrganization"]').first();
+  return {
+    title,
+    company: cleanText(orgNode.find('[itemprop="name"]').first().text() || orgNode.attr("content") || orgNode.text()),
+    country: prop("addressCountry"),
+    locality: prop("addressLocality"),
+    validThrough: prop("validThrough"),
+    description: htmlToText(root.find('[itemprop="description"]').first().html() || ""),
+  };
+}
+
+function htmlToText(value) {
+  return smartrecruiters.htmlToText(value || "");
+}
+
+// A stated closing time: with an explicit zone it is kept exactly; a bare
+// date is the end of that Tanzania day (the collection step's rule).
+function closingTime(value) {
+  if (!value) return null;
+  if (/(?:UTC|GMT|Z|[+-]\d{2}:?\d{2})\s*(?:\d{4})?$/i.test(value) || /T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return date;
+  }
+  return parseDeadline(value);
+}
+
+function sameEmployer(a, b) {
+  const left = words(a);
+  const right = words(b);
+  if (!left.size || !right.size) return false;
+  for (const word of left) if (right.has(word)) return true;
+  return false;
 }
 
 function words(value) {
@@ -82,6 +167,7 @@ function sameRole(a, b) {
 }
 
 function mapFor(target, data, lead) {
+  if (target.adapter === "oracle") return oracle.mapPosting(data, target.settings, { defaultCompanyName: lead.company });
   if (target.adapter === "workday") return workday.mapPosting(data, { ...target.settings, defaultCompanyName: lead.company });
   if (target.adapter === "greenhouse") return greenhouse.mapPosting(data, { ...target.settings, defaultCompanyName: lead.company });
   return smartrecruiters.mapPosting(data, { country: "tz", defaultCompanyName: lead.company, sourceIdPrefix: "lead" });
@@ -94,12 +180,59 @@ function saysClosed(target, data) {
     return !info || info.posted === false || info.canApply === false;
   }
   if (target.adapter === "smartrecruiters") return data?.active === false;
+  // Oracle answers an unposted requisition with no items.
+  if (target.adapter === "oracle") return Array.isArray(data?.items) && data.items.length === 0;
   return false;
+}
+
+async function verifyAtWebsite(lead, page, { fetchFn, budget }) {
+  if (budget.remaining <= 0) return { status: "unreadable", reason: "budget" };
+  budget.remaining -= 1;
+  let html;
+  try {
+    const response = await urlSafety.safeFetch(page, {
+      fetchFn,
+      httpsOnly: true,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": SCRAPER_USER_AGENT },
+    });
+    if (!response.ok) return { status: "unreadable" };
+    const type = response.headers?.get?.("content-type") || "";
+    if (type && !/text\/html|application\/xhtml\+xml/i.test(type)) return { status: "unsupported", reason: "not a web page" };
+    html = String(await response.text()).slice(0, 1_500_000);
+  } catch {
+    return { status: "unreadable" };
+  }
+  if (pageIsClosed(cheerio.load(html).text())) return { status: "closed" };
+  const posting = structuredPosting(html);
+  // Without a structured job posting the page proves nothing on its own; a
+  // person checks it (the employer's domain alone is never evidence).
+  if (!posting) return { status: "unsupported", reason: "no structured advert" };
+  if (!sameRole(lead.title, posting.title) || !sameEmployer(lead.company, posting.company)) return { status: "mismatch" };
+  const place = `${posting.country} ${posting.locality}`;
+  if (posting.country && !/\b(?:tz|tza|tanzania)\b/i.test(place)) return { status: "mismatch" };
+  const deadline = closingTime(posting.validThrough);
+  if (deadline && deadline.getTime() < Date.now()) return { status: "closed" };
+  return {
+    status: "verified",
+    advert: {
+      title: posting.title,
+      company: posting.company,
+      location: posting.locality || lead.location,
+      description: posting.description.length >= 80 ? posting.description : lead.description,
+      deadline,
+      applicationUrl: page,
+      originalEvidence: { verified: true, deadlineVerified: Boolean(deadline), originalUrl: page },
+    },
+  };
 }
 
 async function verifyLead(lead, { fetchFn, budget }) {
   const target = postingTarget(lead.applicationUrl);
-  if (!target) return { status: "unsupported" };
+  if (!target) {
+    const page = websiteTarget(lead.applicationUrl);
+    return page ? verifyAtWebsite(lead, page, { fetchFn, budget }) : { status: "unsupported" };
+  }
   if (budget.remaining <= 0) return { status: "unreadable", reason: "budget" };
   budget.remaining -= 1;
   let response;
@@ -145,7 +278,7 @@ async function verifyLeadsAtEmployers(leads, { fetchFn, budget = { remaining: DE
       location: advert.location || lead.location,
       description: advert.description,
       // The employer's exact closing time, parsed as the collection step does.
-      deadline: parseDeadline(advert.deadline),
+      deadline: advert.deadline instanceof Date ? advert.deadline : parseDeadline(advert.deadline),
       type: advert.type || lead.type,
       applicationUrl: advert.applicationUrl,
       originalEvidence: { ...advert.originalEvidence, verifiedFromLead: true },
@@ -155,4 +288,4 @@ async function verifyLeadsAtEmployers(leads, { fetchFn, budget = { remaining: DE
   return summary;
 }
 
-module.exports = { CLOSED_NOTE, postingTarget, sameRole, verifyLeadsAtEmployers };
+module.exports = { CLOSED_NOTE, closingTime, postingTarget, sameRole, structuredPosting, verifyLeadsAtEmployers, websiteTarget };

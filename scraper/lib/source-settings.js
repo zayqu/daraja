@@ -5,9 +5,11 @@ const bankCatalog = require("../config/bank-source-catalog.json");
 // rows in ScraperSourceSetting (managed in /admin/sources) edit, add or hide
 // sources on top of them. A source only collects jobs when it has an adapter.
 
-// Adapter for sources added from /admin: the configurable recruiter/careers
-// site reader. The other adapters each read one specific website.
-const ADAPTERS = ["verified-agency"];
+// Readers an administrator can choose for a source added from /admin: the
+// configurable recruiter/careers website reader, and the recruitment-platform
+// readers (scraper/sources/platforms). Other adapters read one website each.
+const PLATFORM_ADAPTERS = ["smartrecruiters", "workday", "greenhouse"];
+const ADAPTERS = ["verified-agency", ...PLATFORM_ADAPTERS];
 
 function getSourceCatalog() {
   const sources = new Map();
@@ -94,7 +96,7 @@ function text(value, max = 160) {
 
 // Validates the /admin/sources form for a configurable (verified-agency)
 // source. Returns { row } for ScraperSourceSetting, or { error }.
-function parseSourceInput(body = {}, { existingIds = [] , isNew = false } = {}) {
+function parseSourceInput(body = {}, { existingIds = [], isNew = false, existingSources = [], currentId = null } = {}) {
   const problems = [];
   const name = text(body.name);
   const url = httpsUrl(body.url);
@@ -124,6 +126,48 @@ function parseSourceInput(body = {}, { existingIds = [] , isNew = false } = {}) 
   const mode = body.discoveryMode === "google" ? "google" : "listing";
   if (mode === "listing" && !listingPages.length && url) listingPages.push(url);
   const maxJobs = Math.min(Math.max(Number.parseInt(body.maxJobs, 10) || 50, 1), 200);
+
+  // A careers link on a supported recruitment platform uses that platform's
+  // reader unless the administrator chooses the website reader. Its settings
+  // come only from the link, the country and the employer name.
+  const { detectPlatform, platformConfig, platformKey } = require("../sources/platforms");
+  const detected = url ? detectPlatform(url) : null;
+  if (detected && body.reader !== "website") {
+    const key = platformKey(detected.adapter, detected.platform);
+    const already = existingSources.find((source) =>
+      source.id !== currentId && platformKey(source.adapter, source.platform) === key);
+    if (already) problems.push(`this ${detected.label} board is already read by "${already.name || already.id}"`);
+  }
+  if (body.reader === "platform" && !detected) {
+    problems.push("this link is not on a supported careers platform (SmartRecruiters, Workday or Greenhouse); choose the website reader");
+  }
+  if (detected && body.reader !== "website") {
+    if (text(body.countryFilter, 60) && text(body.countryFilter, 60).toLowerCase() !== "tanzania") {
+      problems.push("careers platform sources read Tanzania postings only");
+    }
+    let platformSettings = null;
+    try {
+      platformSettings = platformConfig(detected.adapter, detected.platform, {
+        defaultCompanyName: text(body.recruiterName) || name,
+      });
+    } catch (error) {
+      problems.push(`the ${detected.label} link could not be read (${error.message})`);
+    }
+    if (problems.length) return { error: `Check the source: ${problems.join("; ")}.` };
+    return {
+      detected,
+      row: {
+        ...(id ? { sourceId: id } : {}),
+        name,
+        url,
+        adapter: detected.adapter,
+        category: text(body.category, 80) || "professional_services_and_recruitment_firms",
+        enabled: body.enabled === true,
+        autoPublish: body.autoPublish === true,
+        config: platformSettings,
+      },
+    };
+  }
 
   if (problems.length) return { error: `Check the source: ${problems.join("; ")}.` };
   const config = {
@@ -161,6 +205,7 @@ function parseSourceInput(body = {}, { existingIds = [] , isNew = false } = {}) 
 
 module.exports = {
   ADAPTERS,
+  PLATFORM_ADAPTERS,
   applySourceSettings,
   getSourceCatalog,
   loadSourceSettings,

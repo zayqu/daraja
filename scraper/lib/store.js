@@ -587,15 +587,18 @@ async function saveJobs(
   // for review: a held advert is still listed, so it is not closed, and an
   // advert the employer removed is closed. Other readers (ordinary websites,
   // which may be capped) still need every job verified and unheld.
-  const sourceSnapshotVerified = !replay && snapshotComplete && jobs.length > 0 && (
+  // A complete list with no advert means the employer lists none now (a
+  // reader that cannot read the board throws instead), so its jobs close.
+  const sourceSnapshotVerified = !replay && snapshotComplete && (
     completeSnapshot === true || (
+      jobs.length > 0 &&
       jobs.every((job) => !(job.reviewReasons || []).length) &&
       jobs.every((job) => job.originalEvidence?.verified === true)
     )
   );
   const missingFromSourceArchived = sourceSnapshotVerified
     ? await archiveMissingSourceJobs(
-        prisma, jobs, source, { archiveEmptySnapshot }
+        prisma, jobs, source, { archiveEmptySnapshot: archiveEmptySnapshot || completeSnapshot === true }
       )
     : 0;
   const invalidTitlesArchived = await archiveGenericJobTitles(prisma);

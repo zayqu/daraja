@@ -4,6 +4,7 @@ const { syncPublicAudience } = require("../lib/whatsapp-channel-audience.cjs");
 const { sendJobAlertDigests } = require("./lib/alerts");
 const {
   archiveExpiredJobs,
+  closeJobs,
   createPrismaClient,
   expireFeaturedJobs,
   saveJobs,
@@ -25,6 +26,7 @@ const { collectGreenhouseJobs } = require("./sources/platforms/greenhouse");
 const { collectVerifiedAgencyJobs } = require("./sources/verified-agency");
 const { summarizeClassifications } = require("./lib/categories");
 const { summarizeWorkLevels } = require("./lib/work-levels");
+const { CLOSED_NOTE, verifyLeadsAtEmployers } = require("./lib/lead-verification");
 const {
   applySourceSettings,
   getSourceCatalog,
@@ -176,6 +178,9 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
   const failures = [];
   const warnings = [];
   const lifecycle = { archivedExpired: 0 };
+  // Phase 3.5: platform reads used to check discovery leads at the employer's
+  // own advert, shared by all discovery sources in one run.
+  const leadBudget = { remaining: Number.parseInt(process.env.LEAD_VERIFICATION_BUDGET || "20", 10) };
   const mediaSearchBudget = {
     remaining: Number.parseInt(
       process.env.EMPLOYER_MEDIA_SEARCH_BUDGET || "8",
@@ -227,8 +232,13 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
         const collect = adapters[source.adapter];
         if (!collect) throw new Error(`Unknown adapter: ${source.adapter}`);
         const jobs = await collect(source, { renderer });
-        // Discovery leads remain unverified: do not follow board-supplied links
-        // or collect employer media before an administrator verifies them.
+        // Discovery leads: a board-supplied link is never followed. When it
+        // names a posting on a platform Daraja reads, that posting is read
+        // from the platform's own API (Phase 3.5); no employer media is
+        // collected for leads.
+        const leadCheck = source.adapter === "discovery-feed"
+          ? await verifyLeadsAtEmployers(jobs, { budget: leadBudget })
+          : null;
         if (source.adapter !== "discovery-feed") {
           await deepenApplicationUrls(jobs, { render: renderer.render });
           await enrichJobsWithOfficialEmployerMedia(jobs, {
@@ -308,14 +318,27 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
             : offline
               ? { source: source.id, found: 0, created: 0, updated: 0, queued: 0 }
               : await saveOrQueue());
+        let leadsClosed = 0;
+        if (leadCheck?.closedSourceIds.length && !dryRun && !offline) {
+          leadsClosed = await closeJobs(prisma, { source: source.id, sourceId: { in: leadCheck.closedSourceIds } }, CLOSED_NOTE);
+        }
         summaries.push({
           ...summary,
           ...sourceHealth,
+          ...(leadCheck ? { employerVerification: { ...leadCheck, closedSourceIds: undefined, leadsClosed } } : {}),
           heldForVerification: prepared.held.length,
           classification: summarizeClassifications(prepared.jobs),
           workLevels: summarizeWorkLevels(prepared.jobs).levels,
           durationMs: Date.now() - sourceStartedAt,
         });
+        if (leadCheck?.checked) {
+          warnings.push({
+            source: source.id,
+            warning: `Employer advert check: ${leadCheck.verified} verified at the employer's own advert, ` +
+              `${leadCheck.closed} closed by the employer (${leadsClosed} closed here), ${leadCheck.mismatch} different role or place, ` +
+              `${leadCheck.unreadable} not readable this run; ${leadCheck.unsupported} need a person (email, website or other platform)`,
+          });
+        }
         if (sourceHealth.unverified) {
           warnings.push({
             source: source.id,

@@ -173,6 +173,7 @@ function feedSite() {
     items: [item("human-resource-senior-coordinator-job-vacancy-at-one-acre-fund-iringa", "Human Resource Senior Coordinator", "One Acre Fund", "Iringa, Tanzania", "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392351")],
     status: 200,
   };
+  site.item = item;
   site.collect = () => collectDiscoveryFeedJobs(source, {
     fetchFn: async () => (site.status === 200 ? response(`<rss xmlns:job_listing="https://wpjobmanager.com" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>${site.items.join("")}</channel></rss>`) : response("", site.status)),
   });
@@ -645,4 +646,125 @@ test("vacancies at every work level are collected, classified and treated alike,
   assert.match(summary, /### Work-level coverage/);
   assert.match(summary, /\| example-agency \| 1 \| 1 \| 1 \| 1 \| 1 \| 1 \| 0 \|/);
   assert.match(summary, /\| \*\*All sources\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*0\*\* \|/);
+});
+
+// ---- Phase 3.5: discovery leads checked at the employer's own advert ----
+const { verifyLeadsAtEmployers, postingTarget, CLOSED_NOTE } = require("../scraper/lib/lead-verification");
+const { closeJobs } = require("../scraper/lib/store");
+
+// One scheduled run of a discovery source, as scraper/run.js does it.
+async function runDiscovery(prisma, site, platformFetch, budget = { remaining: 20 }) {
+  const source = catalogue["fursa-tanzania"];
+  await archiveExpiredJobs(prisma);
+  const jobs = await site.collect();
+  const check = await verifyLeadsAtEmployers(jobs, { fetchFn: platformFetch, budget });
+  const prepared = prepareVerifiedVacancies(jobs);
+  await saveJobs(prisma, prepared.jobs, source.id, saveOptions(jobs.health));
+  const closed = check.closedSourceIds.length
+    ? await closeJobs(prisma, { source: source.id, sourceId: { in: check.closedSourceIds } }, CLOSED_NOTE)
+    : 0;
+  return { check, closed };
+}
+
+function platformAnswers(map) {
+  const asked = [];
+  const fetchFn = async (url) => {
+    asked.push(url);
+    const key = Object.keys(map).find((part) => url.includes(part));
+    if (!key) return response({}, 404);
+    const answer = map[key];
+    return typeof answer === "number" ? response({}, answer) : response(answer);
+  };
+  return { fetchFn, asked };
+}
+
+test("the runner checks discovery leads at the employer's advert and closes the ones the employer closed", () => {
+  const runner = readFileSync(path.join(__dirname, "..", "scraper", "run.js"), "utf8");
+  assert.match(runner, /source\.adapter === "discovery-feed"\s*\? await verifyLeadsAtEmployers\(jobs, \{ budget: leadBudget \}\)/);
+  assert.match(runner, /closeJobs\(prisma, \{ source: source\.id, sourceId: \{ in: leadCheck\.closedSourceIds \} \}, CLOSED_NOTE\)/);
+  // Leads still never get employer media or link-following.
+  assert.match(runner, /if \(source\.adapter !== "discovery-feed"\) \{\s*await deepenApplicationUrls/);
+});
+
+test("a lead whose link names an open Greenhouse posting takes the employer's facts, still waits for a person, and merges with the employer's own listing", async () => {
+  const prisma = createMemoryPrisma();
+  const oaf = greenhouseSite();
+  const posting = oaf.postings[0];
+  const fursa = feedSite();
+  const { fetchFn, asked } = platformAnswers({ "/boards/oneacrefundtanzania/jobs/8392351": posting });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual(asked, ["https://boards-api.greenhouse.io/v1/boards/oneacrefundtanzania/jobs/8392351?content=true"]);
+  assert.equal(check.verified, 1);
+  const lead = prisma.rows[0];
+  assert.equal(lead.source, "fursa-tanzania");
+  assert.equal(lead.title, "Tanzania Human Resource Senior Coordinator", "the employer's own title");
+  assert.equal(lead.applicationUrl, "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392351");
+  assert.ok(lead.deadline, "the employer's stated closing date");
+  assert.doesNotMatch(lead.moderationNote || "", /secondary discovery lead/, "the person no longer has to find the advert");
+  assert.deepEqual(whereIs(lead).filter((view) => view !== "publicListing"), ["needsReview"], "a person still confirms");
+  // The employer's own board, read later, is the better listing: one visible copy.
+  await runSource(prisma, catalogue["one-acre-fund-careers"], oaf.collect);
+  const copies = prisma.rows.filter((row) => /Human Resource Senior Coordinator/.test(row.title) && whereIs(row).some((view) => ["live", "needsReview"].includes(view)));
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0].source, "one-acre-fund-careers");
+});
+
+test("a lead whose Workday posting is gone or no longer open is closed and leaves the review queue", async () => {
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("driver-job-vacancy-at-acme", "Driver", "Acme Tanzania", "Arusha, Tanzania", "https://acme.wd3.myworkdayjobs.com/en-US/AcmeCareers/job/Arusha/Driver_JR100"),
+    fursa.item("cook-job-vacancy-at-acme", "Cook", "Acme Tanzania", "Arusha, Tanzania", "https://acme.wd3.myworkdayjobs.com/AcmeCareers/job/Arusha/Cook_JR101"),
+  ];
+  const { fetchFn, asked } = platformAnswers({
+    "Driver_JR100": { jobPostingInfo: { title: "Driver", posted: false } },
+    "Cook_JR101": 404,
+  });
+  // First, a run that cannot check (no budget) keeps both leads waiting.
+  await runDiscovery(prisma, fursa, fetchFn, { remaining: 0 });
+  assert.equal(prisma.rows.length, 2);
+  assert.ok(prisma.rows.every((row) => whereIs(row).includes("needsReview")));
+  const { check, closed } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.ok(asked.every((url) => url.startsWith("https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/AcmeCareers/job/")));
+  assert.equal(check.closed, 2);
+  assert.equal(closed, 2);
+  for (const row of prisma.rows) {
+    assert.deepEqual(whereIs(row), ["archived"], `${row.title} left the queue`);
+    assert.equal(row.moderationNote, CLOSED_NOTE);
+  }
+  // A later run keeps them archived.
+  await runDiscovery(prisma, fursa, fetchFn);
+  assert.ok(prisma.rows.every((row) => row.moderationStatus === "ARCHIVED"));
+});
+
+test("a different role, an email address or an unreadable platform leaves the lead for a person, unchanged", async () => {
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("accountant-job-vacancy-at-acme", "Accountant", "Acme Tanzania", "Dar es Salaam, Tanzania", "https://jobs.smartrecruiters.com/AcmeGroup/744000099"),
+    fursa.item("cleaner-job-vacancy-at-hotel", "Cleaner", "Hotel Ltd", "Arusha, Tanzania", "mailto:jobs@hotel.co.tz"),
+    fursa.item("mason-job-vacancy-at-builders", "Mason", "Builders Ltd", "Mwanza, Tanzania", "https://job-boards.greenhouse.io/builders/jobs/555"),
+  ];
+  const smart = smartRecruitersSite({ platform: { company: "AcmeGroup" } });
+  const differentRole = { ...smart.postings[0], id: "744000099", name: "Head of Marketing" };
+  const { fetchFn, asked } = platformAnswers({ "/AcmeGroup/postings/744000099": differentRole, "/boards/builders/jobs/555": 503 });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual({ verified: check.verified, mismatch: check.mismatch, unsupported: check.unsupported, unreadable: check.unreadable }, { verified: 0, mismatch: 1, unsupported: 1, unreadable: 1 });
+  assert.equal(asked.length, 2, "nothing is fetched for an email address");
+  for (const row of prisma.rows) {
+    assert.ok(whereIs(row).includes("needsReview"), `${row.title} waits for a person`);
+    assert.match(row.moderationNote || "", /secondary discovery lead/);
+  }
+});
+
+test("only postings on supported platforms are ever looked up, at the platform's own API", () => {
+  assert.equal(postingTarget("https://acme.co.tz/careers/driver"), null);
+  assert.equal(postingTarget("http://acme.wd3.myworkdayjobs.com/AcmeCareers/job/x_JR1"), null, "https only");
+  assert.equal(postingTarget("https://acme.wd3.myworkdayjobs.com/AcmeCareers"), null, "a board, not a posting");
+  assert.equal(postingTarget("https://acme.wd3.myworkdayjobs.com/AcmeCareers/job/../../admin"), null);
+  assert.equal(postingTarget("https://evil.example.com/jobs.smartrecruiters.com/Acme/744000099"), null);
+  assert.equal(postingTarget("https://job-boards.greenhouse.io/acme"), null);
+  assert.equal(postingTarget("https://job-boards.greenhouse.io/acme/jobs/123").url, "https://boards-api.greenhouse.io/v1/boards/acme/jobs/123?content=true");
+  assert.equal(postingTarget("https://boards.greenhouse.io/acme?gh_jid=456").url, "https://boards-api.greenhouse.io/v1/boards/acme/jobs/456?content=true");
+  assert.equal(postingTarget("https://jobs.smartrecruiters.com/AcmeGroup/744000001").url, "https://api.smartrecruiters.com/v1/companies/AcmeGroup/postings/744000001");
 });

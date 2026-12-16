@@ -202,11 +202,15 @@ async function collectSmartRecruitersJobs(source, { fetchFn = fetch } = {}) {
     (posting) => posting.location?.country?.toLowerCase() === settings.country.toLowerCase()
   );
   const detailed = [];
+  // Every local posting was identified by SmartRecruiters' own country code;
+  // one that cannot be mapped is unread, not closed.
+  let skipped = 0;
 
   for (const posting of local) {
     const detail = await fetchJson(`${root}/${posting.id}`, fetchFn, settings.label);
     const job = mapPosting(detail, settings);
     if (job) detailed.push(job);
+    else skipped += 1;
   }
 
   if (detailed.length && detailed.some((job) => !job.companyLogo)) {
@@ -225,11 +229,14 @@ async function collectSmartRecruitersJobs(source, { fetchFn = fetch } = {}) {
     }
   }
 
-  return deduplicateJobs(detailed, {
+  const result = deduplicateJobs(detailed, {
     source: source.id,
     baseUrl: `https://jobs.smartrecruiters.com/${settings.company}`,
     company: settings.defaultCompanyName,
   });
+  skipped += result.rejected || 0;
+  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  return result;
 }
 
 // Detector: proposes this platform for a pasted careers URL.

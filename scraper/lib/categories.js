@@ -27,23 +27,23 @@ const CATEGORIES = [
 const BUILT_IN_RULES = [
   ["Internships & Graduate Programs", /\b(intern(ship)?|graduate trainee|management trainee|volunteer|mafunzo kwa vitendo)\b/i],
   ["Creative, Design & Media", /\b(graphic|designer|creative|art director|copywriter|content creator|photograph|videograph|animator|illustrator|media|journalist|editor|broadcast|ubunifu|mwandishi|mpiga picha)\w*/i],
-  ["Technology", /\b(software|developer|programmer|data scientist|data analyst|cyber|information technology|\bit\b|ict|tehama|network|systems? administrator|digital|programu|mifumo ya kompyuta)\b/i],
+  ["Technology", /\b(software|developer|programmer|data scientist|data analyst|cyber|information technology|information,? (?:and |& )?communications? (?:and |& )?technolog(?:y|ies)|\bit\b|ict|tehama|network|systems? administrator|digital|programu|mifumo ya kompyuta)\b/i],
   ["Health", /\b(doctor|nurse|medical|clinical|pharmac|health|laborator|nutrition|radiolog|dentist|midwi|daktari|tabibu|muuguzi|afya|mfamasia|maabara)\w*/i],
   ["Education", /\b(teacher|lecturer|tutor|professor|education|academic|school|university|research|mwalimu|mhadhiri|mkufunzi|elimu|mtafiti|utafiti)\b/i],
   ["Engineering", /\b(engineer|engineering|architect|surveyor|technician|mechanic|electrician|mhandisi|msanifu|mpima|fundi)\w*/i],
   ["Accounting & Audit", /\b(accountant|accounting|auditor|audit|bookkeep|treasurer|mhasibu|uhasibu|mkaguzi|ukaguzi|hazina)\w*/i],
   ["HR & Administration", /\b(human resources?|\bhr\b|administrat|office manager|receptionist|secretar|rasilimali watu|utawala|katibu|mapokezi)\w*/i],
   ["Legal", /\b(legal|lawyer|attorney|advocate|compliance|counsel|sheria|mwanasheria|wakili)\b/i],
-  ["Sales & Marketing", /\b(sales|marketing|business development|brand|communications?|public relations|customer service|mauzo|masoko|mawasiliano|huduma kwa wateja)\b/i],
-  ["Logistics & Transport", /\b(logistics|transport|driver|fleet|warehouse|supply chain|procurement|aviation|shipping|dereva|usafiri|ugavi|ununuzi|ghala)\b/i],
-  ["Hospitality & Tourism", /\b(hotel|hospitality|tourism|chef|cook|restaurant|housekeep|travel|hoteli|utalii|mpishi)\w*/i],
-  ["Agriculture", /\b(agricultur|agronom|farmer|livestock|veterinar|fisher|forestry|kilimo|mifugo|uvuvi|misitu)\w*/i],
+  ["Sales & Marketing", /\b(sales|marketing|business development|brand|communications?|public relations|customer service|cashier|shop attendant|merchandiser|mauzo|masoko|mawasiliano|huduma kwa wateja|keshia|muuzaji)\b/i],
+  ["Logistics & Transport", /\b(logistics|transport|driver|fleet|warehouse|supply chain|procurement|aviation|shipping|courier|delivery rider|loader|dereva|usafiri|ugavi|ununuzi|ghala)\b/i],
+  ["Hospitality & Tourism", /\b(hotel|hospitality|tourism|chef|cook|restaurant|housekeep|travel|waiter|waitress|bartender|barista|cleaner|cleaning|hoteli|utalii|mpishi|mhudumu|msafishaji)\w*/i],
+  ["Agriculture", /\b(agricultur|agronom|farmer|farm worker|farm hand|farm attendant|farm manager|livestock|veterinar|fisher|forestry|kilimo|mifugo|uvuvi|misitu|shamba)\w*/i],
   ["Mining, Energy, Oil & Gas", /\b(mining|mine|energy|petroleum|oil|gas|geolog|solar|renewable|madini|mgodi|nishati|mafuta|jiolojia)\w*/i],
-  ["Manufacturing", /\b(manufactur|production|factory|plant operator|quality control|kiwanda|uzalishaji|udhibiti ubora)\w*/i],
-  ["Construction & Real Estate", /\b(construction|quantity survey|site manager|property|real estate|facilities manager|estate officer|ujenzi|mali isiyohamishika)\w*/i],
-  ["Security & Protective Services", /\b(security officer|security guard|loss prevention|firefighter|protective services|usalama|mlinzi|zimamoto)\w*/i],
+  ["Manufacturing", /\b(manufactur|production|factory|plant operator|machine operator|quality control|tailor|seamstress|kiwanda|uzalishaji|udhibiti ubora|mshonaji)\w*/i],
+  ["Construction & Real Estate", /\b(construction|quantity survey|site manager|property|real estate|facilities manager|estate officer|plumber|mason|carpenter|welder|steel fixer|tiler|fundi (?:bomba|seremala|uashi|ujenzi)|mwashi|ujenzi|mali isiyohamishika)\w*/i],
+  ["Security & Protective Services", /\b(security officer|security guard|watchman|loss prevention|firefighter|protective services|usalama|mlinzi|askari|zimamoto)\w*/i],
   ["Banking & Finance", /\b(bank|banking|finance|financial|credit|loan|insurance|investment|microfinance|fintech|benki|fedha|mikopo|bima|uwekezaji)\b/i],
-  ["NGO & Development", /\b(ngo|non-government|humanitarian|development|united nations|\bun\b|foundation|charity|relief|programme officer|maendeleo|kibinadamu|hisani)\b/i],
+  ["NGO & Development", /\b(ngo|non-government|humanitarian|development|united nations|\bun\b|foundation|charity|relief|programme officer|monitoring,? (?:and |& )?evaluation|m&e|meal|merl|maendeleo|kibinadamu|hisani)\b/i],
   ["Government", /\b(government|ministry|municipal|council|authority|public service|taasisi|halmashauri|wizara|serikali|manispaa)\b/i],
 ];
 
@@ -59,8 +59,12 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Live state; starts as the built-in seed.
+// Live state; starts as the built-in seed. PRIORITY_RULES are decided by
+// first match before any other rule: the administrator's own keywords and
+// the kind of opportunity (internship, graduate or trainee programme).
+const LEVEL_CATEGORY = "Internships & Graduate Programs";
 let RULES = BUILT_IN_RULES;
+let PRIORITY_RULES = BUILT_IN_RULES.filter(([name]) => name === LEVEL_CATEGORY);
 let FALLBACK = "General";
 let ACTIVE = new Set(CATEGORIES);
 
@@ -71,6 +75,7 @@ function configureCategories(rows = []) {
   const live = rows.filter((row) => row && row.name && row.active !== false);
   if (!live.length) {
     RULES = BUILT_IN_RULES;
+    PRIORITY_RULES = BUILT_IN_RULES.filter(([name]) => name === LEVEL_CATEGORY);
     FALLBACK = "General";
     ACTIVE = new Set(CATEGORIES);
     return;
@@ -92,6 +97,8 @@ function configureCategories(rows = []) {
     ([name]) => name
   );
   RULES = [...keywordRules, ...builtIn];
+  const levelName = bySlug.get(slugOf(LEVEL_CATEGORY));
+  PRIORITY_RULES = [...keywordRules, ...builtIn.filter(([name]) => name === levelName)];
   FALLBACK = (live.find((row) => row.isFallback) || {}).name || "General";
   ACTIVE = new Set(live.map((row) => row.name));
 }
@@ -109,9 +116,26 @@ async function loadCategories(prisma) {
   }
 }
 
+// The category whose matching term in the text is the most specific (the
+// longest match) wins; ties keep the rule order. A short generic word such as
+// "communication" or "research" therefore no longer outranks a fuller phrase
+// such as "information communication & technology" or "monitoring,
+// evaluation". Priority rules still decide first.
+function mostSpecificRule(text) {
+  const priority = PRIORITY_RULES.find(([, pattern]) => pattern.test(text));
+  if (priority) return priority;
+  let best = null;
+  for (const rule of RULES) {
+    const matches = text.match(new RegExp(rule[1].source, "gi")) || [];
+    const length = Math.max(0, ...matches.map((match) => match.trim().length));
+    if (length && (!best || length > best.length)) best = { rule, length };
+  }
+  return best?.rule || null;
+}
+
 function classifyJob(job = {}) {
   const title = job.title || "";
-  const titleRule = RULES.find(([, pattern]) => pattern.test(title));
+  const titleRule = mostSpecificRule(title);
   if (titleRule) {
     return {
       category: titleRule[0],
@@ -121,7 +145,7 @@ function classifyJob(job = {}) {
   }
 
   const company = job.company || "";
-  const companyRule = RULES.find(([, pattern]) => pattern.test(company));
+  const companyRule = mostSpecificRule(company);
   if (companyRule) {
     return {
       category: companyRule[0],

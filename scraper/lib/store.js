@@ -325,8 +325,8 @@ function sameDayRange(value) {
 // same day (or, without a deadline, with the exact same title and employer)
 // are possible duplicates; only one with corroborating evidence is returned
 // (compareVacancies). Descriptions are read only for possible candidates.
-async function findCrossSourceDuplicate(prisma, job, source) {
-  if (typeof prisma?.job?.findMany !== "function") return null;
+async function findSameVacancyListings(prisma, job, source) {
+  if (typeof prisma?.job?.findMany !== "function") return [];
   const day = sameDayRange(job.deadline);
   const found = await prisma.job.findMany({
     where: {
@@ -345,20 +345,32 @@ async function findCrossSourceDuplicate(prisma, job, source) {
     take: day ? 200 : 5,
   });
   const possible = Array.isArray(found) ? found.filter((candidate) => possibleSameVacancy(candidate, job)) : [];
-  if (!possible.length) return null;
+  if (!possible.length) return [];
   const texts = await prisma.job.findMany({
     where: { id: { in: possible.map((candidate) => candidate.id) } },
     select: { id: true, description: true },
   });
   const descriptions = new Map((Array.isArray(texts) ? texts : []).map((row) => [row.id, row.description]));
-  const candidates = possible.filter((candidate) =>
+  return possible.filter((candidate) =>
     compareVacancies({ ...candidate, description: descriptions.get(candidate.id) ?? candidate.description }, job) === "same");
+}
+
+// The most authoritative listing of the same vacancy, or null.
+async function findCrossSourceDuplicate(prisma, job, source) {
+  const candidates = await findSameVacancyListings(prisma, job, source);
   if (!candidates.length) return null;
   return candidates.reduce((best, candidate) =>
     sourcePolicy(candidate.source).precedence < sourcePolicy(best.source).precedence
       ? candidate
       : best
   );
+}
+
+// A copy may be archived automatically only if no administrator has edited
+// it, decided on it (moderatedById or moderatedAt) or published it.
+function automaticallyReplaceable(record) {
+  return Boolean(record) && !record.adminEditedAt && !record.moderatedById &&
+    !record.moderatedAt && record.moderationStatus !== "PUBLISHED";
 }
 
 // Moderation fields for a write. New records take the policy decision.
@@ -440,6 +452,20 @@ async function saveJobs(
     if (data.moderationStatus === "REJECTED") counts.blocked += 1;
   };
 
+  const retireWeakerCopies = async (listings, keepId) => {
+    for (const listing of listings) {
+      if (listing.id === keepId) continue;
+      if (sourcePolicy(listing.source).precedence <= ownPrecedence) continue;
+      if (!automaticallyReplaceable(listing)) continue;
+      await prisma.job.update({
+        where: { id: listing.id },
+        data: { active: false },
+        select: { id: true },
+      });
+      counts.supersededArchived += 1;
+    }
+  };
+
   for (const candidate of jobs) {
     const decision = decidePublication(candidate, source);
     // Review reasons inform the decision only; they are not Job columns.
@@ -461,9 +487,11 @@ async function saveJobs(
       // managed, unpublished, unedited copy is archived. Copies an
       // administrator edited, decided on or published are left as they are.
       // (Only such copies are looked up, to keep database work small.)
-      const replaceable = !existing.adminEditedAt && !existing.moderatedById &&
-        !existing.moderatedAt && existing.moderationStatus !== "PUBLISHED";
-      const better = replaceable ? await findCrossSourceDuplicate(prisma, job, source) : null;
+      const replaceable = automaticallyReplaceable(existing);
+      const listings = await findSameVacancyListings(prisma, job, source);
+      const better = replaceable
+        ? listings.find((listing) => sourcePolicy(listing.source).precedence < ownPrecedence)
+        : null;
       if (better && sourcePolicy(better.source).precedence < ownPrecedence) {
         await prisma.job.update({
           where: { id: existing.id },
@@ -475,6 +503,10 @@ async function saveJobs(
         continue;
       }
       await write(existing, job, decision);
+      // Reconciliation from the authoritative side: weaker copies of the same
+      // vacancy (with evidence) are retired when this source refreshes its
+      // own job, even if the weaker source no longer lists them.
+      await retireWeakerCopies(listings, existing.id);
       continue;
     }
 
@@ -488,6 +520,7 @@ async function saveJobs(
       // This source outranks the current listing: it becomes canonical.
       await write(duplicate, job, decision);
       counts.crossSourceDuplicates += 1;
+      await retireWeakerCopies(await findSameVacancyListings(prisma, job, source), duplicate.id);
       continue;
     }
 

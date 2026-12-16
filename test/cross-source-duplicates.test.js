@@ -148,15 +148,13 @@ test("regression: every recorded administrator decision protects a copy, includi
     const summary = await saveJobs(prisma, [lead], "fursa-tanzania");
     assert.equal(archived(prisma), false);
     assert.equal(summary.supersededArchived, 0);
-    assert.equal(prisma.lookups.length, 0, "not even looked up");
   }
 });
 
 test("a more authoritative source's own copy is never archived by a weaker duplicate", async () => {
   const prisma = fakePrisma({ existing: { id: "official-row", source: "one-acre-fund-careers", moderationStatus: "PENDING_REVIEW" }, others: [boardRow] });
-  const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
-  assert.equal(summary.supersededArchived, 0);
-  assert.equal(archived(prisma), false);
+  await saveJobs(prisma, [official], "one-acre-fund-careers");
+  assert.equal(prisma.updates.some((update) => update.where.id === "official-row" && update.data?.active === false), false);
 });
 
 test("without a closing day only an exact title and employer are possible duplicates, still needing evidence", async () => {
@@ -225,4 +223,54 @@ test("supported job-link structures still identify one vacancy", () => {
   assert.equal(compareVacancies(similar("https://careers.example.co.tz/jobs/7"), similar("https://careers.example.co.tz/jobs/8")), "unknown");
   // Employer references still corroborate without any link.
   assert.equal(compareVacancies({ ...similar(null), description: "Job ID: 2304117" }, { ...similar(null), description: "Vacancy no. 2304117" }), "same");
+});
+
+// Reconciliation from the authoritative side (16 Dec 2026): the employer's
+// job is refreshed, but the job board no longer lists its earlier lead, so
+// the weaker-side check never runs. The authoritative refresh retires it.
+const liveOfficial = { id: "official-row", source: "one-acre-fund-careers", moderationStatus: "PUBLISHED", adminEditedAt: new Date("2026-12-14"), moderatedById: "admin-1" };
+
+test("regression: refreshing the employer's own job retires a weaker copy with evidence", async () => {
+  const prisma = fakePrisma({ existing: liveOfficial, others: [boardRow] });
+  const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
+  assert.deepEqual(prisma.updates.find((update) => update.where.id === "fursa-row"), { where: { id: "fursa-row" }, data: { active: false }, select: { id: true } });
+  assert.equal(prisma.updates.some((update) => update.where.id === "official-row"), false, "the published, edited job is left as it is");
+  assert.equal(summary.supersededArchived, 1);
+});
+
+test("authoritative-side reconciliation keeps every protection", async () => {
+  for (const [label, other] of [
+    ["no evidence", { ...boardRow, applicationUrl: null, sourceUrl: null }],
+    ["general page only", { ...boardRow, applicationUrl: "https://careers.example.com/auth/login?tenant=123", sourceUrl: null }],
+    ["location conflict", { ...boardRow, location: "Arusha" }],
+    ["edited copy", { ...boardRow, adminEditedAt: new Date("2026-12-10") }],
+    ["decided copy", { ...boardRow, moderatedById: "admin-2" }],
+    ["decision time only", { ...boardRow, moderatedAt: new Date("2026-12-10"), moderatedById: null }],
+    ["published copy", { ...boardRow, moderationStatus: "PUBLISHED" }],
+  ]) {
+    const prisma = fakePrisma({ existing: liveOfficial, others: [other] });
+    const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
+    assert.equal(archived(prisma), false, label);
+    assert.equal(summary.supersededArchived, 0, label);
+  }
+});
+
+test("a weaker source refreshing its own job never retires a more authoritative copy", async () => {
+  const lead = { ...official, source: "fursa-tanzania", sourceId: "fursa-x", title: boardRow.title, company: boardRow.company, location: boardRow.location, sourceUrl: boardRow.sourceUrl, applicationUrl: boardRow.applicationUrl };
+  const officialPending = { ...officialRow, moderationStatus: "PENDING_REVIEW" };
+  const prisma = fakePrisma({ existing: { ...boardRow, moderatedById: "admin-1" }, others: [officialPending] });
+  await saveJobs(prisma, [lead], "fursa-tanzania");
+  assert.equal(prisma.updates.some((update) => update.where.id === "official-row" && update.data?.active === false), false);
+});
+
+test("a takeover also retires any further weaker copies of the same vacancy", async () => {
+  const second = { ...boardRow, id: "second-lead", source: "ajiraweb", sourceUrl: "https://ajiraweb.com/jobs/hr-senior-coordinator-one-acre-fund" };
+  const prisma = fakePrisma({ others: [boardRow, second] });
+  const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
+  assert.equal(prisma.creates.length, 0);
+  const takenOver = prisma.updates.find((update) => update.data?.source === "one-acre-fund-careers")?.where.id;
+  const retired = prisma.updates.filter((update) => update.data?.active === false).map((update) => update.where.id);
+  assert.ok(takenOver);
+  assert.deepEqual(retired, [takenOver === "fursa-row" ? "second-lead" : "fursa-row"]);
+  assert.equal(summary.supersededArchived, 1);
 });

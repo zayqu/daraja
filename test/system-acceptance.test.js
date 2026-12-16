@@ -73,16 +73,18 @@ async function runSource(prisma, source, collect, now = new Date()) {
 
 // ---- Source fixtures: a mutable "employer site" per source ----
 const FAR = "2099-02-14";
-function greenhouseSite() {
+function greenhouseSite(source = catalogue["one-acre-fund-careers"]) {
+  const board = source.platform.board;
   const site = {
     postings: [
-      { id: 8392351, title: "Tanzania Human Resource Senior Coordinator", company_name: "One Acre Fund - Tanzania", location: { name: "Iringa, Tanzania" }, offices: [{ name: "Tanzania", location: null }], absolute_url: "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392351", metadata: [{ name: "Employment Type", value: "Permanent" }], content: "&lt;h3&gt;About One Acre Fund&lt;/h3&gt;&lt;p&gt;We supply smallholder farmers with financing and training across the southern highlands, working with field officers in every district.&lt;/p&gt;&lt;h3&gt;Responsibilities&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Coordinate recruitment for field teams&lt;/li&gt;&lt;li&gt;Advise managers on staff relations&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Application Deadline&lt;/h3&gt;&lt;p&gt;14 February 2099 Please note that we hire on a rolling basis&lt;/p&gt;" },
-      { id: 8392400, title: "Field Officer", company_name: "One Acre Fund - Tanzania", location: { name: "Njombe, Tanzania" }, offices: [], absolute_url: "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8392400", metadata: [{ name: "Employment Type", value: "Fixed-term" }], content: "&lt;p&gt;Support farmer groups in Njombe with training visits, repayment follow-up and weekly reporting to the district team lead.&lt;/p&gt;&lt;p&gt;Closing date: 20 March 2099&lt;/p&gt;" },
-      { id: 8098350, title: "Burundi People Division Lead (Fixed-Term)", company_name: "One Acre Fund - Tanzania", location: { name: "{{Fill In}}" }, offices: [{ name: "Muramvya", location: "Muramvya, Burundi" }], absolute_url: "https://job-boards.greenhouse.io/oneacrefundtanzania/jobs/8098350", content: "&lt;p&gt;To be updated&lt;/p&gt;" },
+      { id: 8392351, title: "Tanzania Human Resource Senior Coordinator", company_name: "One Acre Fund - Tanzania", location: { name: "Iringa, Tanzania" }, offices: [{ name: "Tanzania", location: null }], absolute_url: `https://job-boards.greenhouse.io/${board}/jobs/8392351`, metadata: [{ name: "Employment Type", value: "Permanent" }], content: "&lt;h3&gt;About One Acre Fund&lt;/h3&gt;&lt;p&gt;We supply smallholder farmers with financing and training across the southern highlands, working with field officers in every district.&lt;/p&gt;&lt;h3&gt;Responsibilities&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;Coordinate recruitment for field teams&lt;/li&gt;&lt;li&gt;Advise managers on staff relations&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Application Deadline&lt;/h3&gt;&lt;p&gt;14 February 2099 Please note that we hire on a rolling basis&lt;/p&gt;" },
+      { id: 8392400, title: "Field Officer", company_name: "One Acre Fund - Tanzania", location: { name: "Njombe, Tanzania" }, offices: [], absolute_url: `https://job-boards.greenhouse.io/${board}/jobs/8392400`, metadata: [{ name: "Employment Type", value: "Fixed-term" }], content: "&lt;p&gt;Support farmer groups in Njombe with training visits, repayment follow-up and weekly reporting to the district team lead.&lt;/p&gt;&lt;p&gt;Closing date: 20 March 2099&lt;/p&gt;" },
+      { id: 8098350, title: "Burundi People Division Lead (Fixed-Term)", company_name: "One Acre Fund - Tanzania", location: { name: "{{Fill In}}" }, offices: [{ name: "Muramvya", location: "Muramvya, Burundi" }], absolute_url: `https://job-boards.greenhouse.io/${board}/jobs/8098350`, content: "&lt;p&gt;To be updated&lt;/p&gt;" },
     ],
     status: 200,
   };
-  site.collect = () => greenhouse.collectGreenhouseJobs(catalogue["one-acre-fund-careers"], { fetchFn: async () => response(site.status === 200 ? { jobs: site.postings } : {}, site.status) });
+  site.source = source;
+  site.collect = () => greenhouse.collectGreenhouseJobs(source, { fetchFn: async () => response(site.status === 200 ? { jobs: site.postings } : {}, site.status) });
   return site;
 }
 
@@ -93,8 +95,9 @@ const LONG_ADVERT = "<h3>Purpose of the position</h3><p>The position holder will
   ["Coordinate the planning, implementation, monitoring and reporting of all project activities in the assigned districts", "Prepare accurate monthly, quarterly and annual financial and narrative reports for donors and the national office", "Build strong working relationships with local government authorities, community leaders and implementing partners", "Ensure that all project procurement follows the approved policies, procedures and donor compliance requirements"].map((item) => `<li>${item}</li>`).join("") +
   "</ul><h3>Qualifications</h3><ul><li>Bachelor degree in finance, accounting, economics, project management or a related field from a recognised university</li><li>At least five years of progressive experience managing donor funded development projects in Tanzania</li></ul>";
 
-function workdaySite() {
-  const SITE = "https://worldvision.wd1.myworkdayjobs.com/WorldVisionInternational";
+function workdaySite(source = catalogue["world-vision-careers"]) {
+  const { tenant, instance, site: board } = source.platform;
+  const SITE = `https://${tenant}.${instance}.myworkdayjobs.com/${board}`;
   const detail = (ref, title, location, endDate) => ({
     jobPostingInfo: { title, jobReqId: ref, jobDescription: LONG_ADVERT, location, country: { descriptor: "Tanzania" }, timeType: "Full time", endDate, posted: true, canApply: true, externalUrl: `${SITE}/job/${ref}/${title.replace(/\W+/g, "-")}_${ref}` },
     hiringOrganization: { name: "WV Tanzania" },
@@ -103,7 +106,8 @@ function workdaySite() {
     details: [detail("JR54412", "Driver", "Dar es Salaam, Tanzania, United Republic Of", "2099-12-15"), detail("JR54483", "Wash Finance - Project Manager", "Arusha, Tanzania", "2099-12-18")],
     status: 200,
   };
-  site.collect = () => workday.collectWorkdayJobs(catalogue["world-vision-careers"], {
+  site.source = source;
+  site.collect = () => workday.collectWorkdayJobs(source, {
     fetchFn: async (url, init = {}) => {
       if (site.status !== 200) return response({}, site.status);
       if (url.endsWith("/jobs")) {
@@ -118,17 +122,18 @@ function workdaySite() {
   return site;
 }
 
-function smartRecruitersSite() {
-  const source = catalogue["standardbank-tanzania"];
+function smartRecruitersSite(source = catalogue["standardbank-tanzania"]) {
+  const company = source.platform.company;
   const root = smartrecruiters.apiRoot(source.platform.company);
   const posting = (id, name) => ({
     id, name, active: true, location: { country: "tz", city: "Dar es Salaam" },
-    postingUrl: `https://jobs.smartrecruiters.com/StandardBankGroup/${id}`, applyUrl: `https://jobs.smartrecruiters.com/StandardBankGroup/${id}?oga=true`,
+    postingUrl: `https://jobs.smartrecruiters.com/${company}/${id}`, applyUrl: `https://jobs.smartrecruiters.com/${company}/${id}?oga=true`,
     validThrough: "2099-05-30T20:59:59.000Z", typeOfEmployment: { label: "Full-time" },
     jobAd: { sections: { jobDescription: { text: "<p>Serve personal banking customers, open accounts and resolve service requests at the branch counter every day.</p>" }, qualifications: { text: "<p>Diploma in banking or business.</p>" } } },
     company: { logoUrl: "https://c.smartrecruiters.com/logo.png" },
   });
   const site = { postings: [posting("744000001", "Relationship Officer"), posting("744000002", "Teller")], status: 200 };
+  site.source = source;
   site.collect = () => smartrecruiters.collectSmartRecruitersJobs(source, {
     fetchFn: async (url) => {
       if (site.status !== 200) return response({}, site.status);
@@ -139,8 +144,8 @@ function smartRecruitersSite() {
   return site;
 }
 
-function websiteSite() {
-  const source = {
+function websiteSite(override) {
+  const source = override || {
     id: "example-agency", name: "Example Agency Tanzania", url: "https://jobs.example.co.tz/jobs", adapter: "verified-agency",
     recruiterName: "Example Agency Tanzania", countryFilter: "Tanzania", requireDeadline: true, detailPageIsApplication: true, defaultLocation: "Tanzania",
     discovery: { mode: "listing", listingPages: ["https://jobs.example.co.tz/jobs"], allowedHosts: ["jobs.example.co.tz"], detailPathPattern: "^/jobs/\\d+$", maxJobs: 20, concurrency: 2 },
@@ -343,4 +348,205 @@ test("an ordinary website with held jobs never closes anything by absence", asyn
   site.ids = site.ids.slice(0, 1);
   await runSource(prisma, source, site.collect);
   assert.equal(prisma.rows.filter((row) => row.active).length, active, "website reads never report a complete list");
+});
+
+// ---- Administrator source onboarding, end to end ----
+// Uses the same functions, in the same order, as the admin routes
+// (app/api/admin/sources/*) and the scheduled runner (scraper/run.js); the
+// route files are checked below so this stays in step with them.
+const { parseSourceInput, applySourceSettings } = require("../scraper/lib/source-settings");
+const { detectPlatform, PLATFORMS } = require("../scraper/sources/platforms");
+const { configurePolicy } = require("../scraper/lib/job-policy");
+
+function adminSourceStore() {
+  const rows = [];
+  const merged = () => applySourceSettings(getSourceCatalog(), rows);
+  return {
+    rows,
+    merged,
+    find: (id) => merged().find((source) => source.id === id) || null,
+    // POST /api/admin/sources
+    create(body) {
+      const existingIds = [...getSourceCatalog().map((source) => source.id), ...rows.map((row) => row.sourceId)];
+      const { row, error } = parseSourceInput({ ...body, enabled: false, autoPublish: false }, { isNew: true, existingIds, existingSources: merged() });
+      if (row) rows.push({ ...row });
+      return { row, error };
+    },
+    // PATCH /api/admin/sources/[id]
+    set(id, data) {
+      Object.assign(rows.find((row) => row.sourceId === id), data);
+    },
+    edit(id, body) {
+      const { row, error } = parseSourceInput(body, { existingSources: merged(), currentId: id });
+      if (row) {
+        const { enabled, autoPublish, ...details } = row;
+        void enabled; void autoPublish;
+        Object.assign(rows.find((entry) => entry.sourceId === id), details);
+      }
+      return { row, error };
+    },
+    // DELETE /api/admin/sources/[id]
+    remove(id) {
+      Object.assign(rows.find((row) => row.sourceId === id), { enabled: false, deletedAt: new Date() });
+    },
+    // What the scheduled runner reads and runs.
+    scheduled() {
+      const sources = merged();
+      configurePolicy({ sources });
+      return sources.filter((source) => source.enabled && source.adapter);
+    },
+  };
+}
+const restorePolicy = () => configurePolicy({ sources: applySourceSettings(getSourceCatalog(), []) });
+
+test("the onboarding steps used here match the admin routes and the runner", () => {
+  const create = readFileSync(path.join(__dirname, "..", "app", "api", "admin", "sources", "route.js"), "utf8");
+  assert.match(create, /parseSourceInput\(\s*\{ \.\.\.body, enabled: false, autoPublish: false \},\s*\{ isNew: true, existingIds, existingSources \}/);
+  const edit = readFileSync(path.join(__dirname, "..", "app", "api", "admin", "sources", "[id]", "route.js"), "utf8");
+  assert.match(edit, /parseSourceInput\(body\.source, \{\s*existingSources: applySourceSettings\(getSourceCatalog\(\), rows\),\s*currentId: id,/);
+  assert.match(edit, /const \{ enabled, autoPublish, \.\.\.details \} = row;/);
+  assert.match(edit, /enabled: false, deletedAt: new Date\(\)/);
+  assert.match(edit, /platform \? platform\.collect\(source\) : collectVerifiedAgencyJobs\(source, \{ render: null \}\)/);
+  const detect = readFileSync(path.join(__dirname, "..", "app", "api", "admin", "sources", "detect", "route.js"), "utf8");
+  assert.match(detect, /detectPlatform\(/);
+  const run = readFileSync(path.join(__dirname, "..", "scraper", "run.js"), "utf8");
+  assert.match(run, /applySourceSettings\(getSourceCatalog\(\), settings\)/);
+  assert.match(run, /configurePolicy\(\{ sources: catalogue/);
+  for (const adapter of Object.keys(PLATFORMS)) assert.match(run, new RegExp(`${adapter}: \\(source\\) => collect`));
+});
+
+const ONBOARD = {
+  greenhouse: { url: "https://job-boards.greenhouse.io/acmetanzania", make: greenhouseSite },
+  workday: { url: "https://acme.wd3.myworkdayjobs.com/en-US/AcmeCareers", make: workdaySite },
+  smartrecruiters: { url: "https://jobs.smartrecruiters.com/AcmeGroup", make: smartRecruitersSite },
+};
+
+for (const [adapter, { url, make }] of Object.entries(ONBOARD)) {
+  test(`admin onboarding (${adapter}): detect, add, test, enable, collect, refresh, removal, edit, delete`, async (t) => {
+    t.after(restorePolicy);
+    const store = adminSourceStore();
+    const prisma = createMemoryPrisma();
+
+    // 1. The pasted link proposes the platform reader.
+    assert.equal(detectPlatform(url).adapter, adapter);
+
+    // 2. Added: switched off and held for review. The same board twice is refused.
+    const { row, error } = store.create({ name: "Acme Tanzania", url, recruiterName: "Acme Tanzania Ltd" });
+    assert.equal(error, undefined);
+    assert.equal(row.adapter, adapter);
+    assert.equal(row.enabled, false);
+    assert.equal(row.autoPublish, false);
+    assert.match(store.create({ name: "Acme again", url }).error, /already read by "Acme Tanzania"/);
+    assert.equal(store.scheduled().some((source) => source.id === row.sourceId), false, "not run while switched off");
+
+    // 3. Test run: reads the board once and saves nothing.
+    const site = make(store.find(row.sourceId));
+    const tested = await site.collect();
+    assert.ok(tested.length >= 1);
+    assert.deepEqual(tested.health, { completeSnapshot: true });
+    assert.equal(prisma.rows.length, 0, "a test saves nothing");
+
+    // 4. Switched on: the scheduled run collects it, held for review.
+    store.set(row.sourceId, { enabled: true });
+    const source = store.scheduled().find((entry) => entry.id === row.sourceId);
+    assert.ok(source, "the scheduled run includes it");
+    const first = await runSource(prisma, source, site.collect);
+    assert.ok(!first.failure, first.failure);
+    assert.ok(prisma.rows.length >= 1);
+    for (const job of prisma.rows) {
+      assert.equal(job.source, row.sourceId);
+      assert.deepEqual(whereIs(job).filter((view) => view !== "publicListing"), ["needsReview"], `${job.title} waits for review`);
+    }
+
+    // 5. A refresh adds nothing.
+    const saved = prisma.rows.length;
+    await runSource(prisma, source, site.collect);
+    assert.equal(prisma.rows.length, saved);
+
+    // 6. The employer removes an advert: it leaves Needs review with the reason.
+    const before = new Set(prisma.rows.map((job) => job.sourceId));
+    removeOne(adapter, site);
+    await runSource(prisma, source, site.collect);
+    const listed = new Set((await site.collect()).map((job) => job.sourceId));
+    const gone = prisma.rows.filter((job) => before.has(job.sourceId) && !listed.has(job.sourceId));
+    assert.ok(gone.length >= 1, "the removal was seen");
+    for (const job of gone) {
+      assert.deepEqual(whereIs(job), ["archived"], `${job.title} left the review queue`);
+      assert.match(job.moderationNote, /employer no longer lists/);
+    }
+
+    // 7. Renaming the source keeps its id and its jobs (no duplicates).
+    assert.equal(store.edit(row.sourceId, { name: "Acme Tanzania Limited", url, recruiterName: "Acme Tanzania Ltd" }).error, undefined);
+    const renamed = store.scheduled().find((entry) => entry.id === row.sourceId);
+    assert.equal(renamed.name, "Acme Tanzania Limited");
+    const count = prisma.rows.length;
+    await runSource(prisma, renamed, site.collect);
+    assert.equal(prisma.rows.length, count);
+
+    // 8. Deleted: no longer run; its open jobs stay until they close.
+    const open = prisma.rows.filter((job) => job.active).length;
+    store.remove(row.sourceId);
+    assert.equal(store.scheduled().some((entry) => entry.id === row.sourceId), false);
+    assert.equal(prisma.rows.filter((job) => job.active).length, open);
+  });
+}
+
+test("admin onboarding (website reader): add, test, enable, collect; absence never closes, deadlines do", async (t) => {
+  t.after(restorePolicy);
+  const store = adminSourceStore();
+  const prisma = createMemoryPrisma();
+  const { row, error } = store.create({
+    name: "Example Agency Tanzania", url: "https://jobs.example.co.tz/jobs", recruiterName: "Example Agency Tanzania",
+    detailPathPattern: "^/jobs/\\d+$", detailPageIsApplication: true,
+  });
+  assert.equal(error, undefined);
+  assert.equal(row.adapter, "verified-agency");
+  const site = websiteSite(store.find(row.sourceId));
+  const tested = await site.collect();
+  assert.equal(tested.length, 2);
+  assert.equal(prisma.rows.length, 0);
+  store.set(row.sourceId, { enabled: true });
+  const source = store.scheduled().find((entry) => entry.id === row.sourceId);
+  await runSource(prisma, source, site.collect);
+  assert.equal(prisma.rows.length, 2);
+  assert.ok(prisma.rows.every((job) => whereIs(job).includes("needsReview")));
+  site.ids = site.ids.slice(0, 1);
+  await runSource(prisma, source, site.collect);
+  assert.equal(prisma.rows.filter((job) => whereIs(job).includes("needsReview")).length, 2, "a website read is never treated as complete");
+  const later = new Date("2100-01-01T00:00:00Z");
+  await archiveExpiredJobs(prisma, later);
+  assert.ok(prisma.rows.every((job) => !whereIs(job, later).includes("needsReview")), "the closing date closes them");
+});
+
+test("an employer that now lists no Tanzania advert: its open jobs close (Standard Bank, 16 Dec 2026)", async () => {
+  const prisma = createMemoryPrisma();
+  const site = smartRecruitersSite();
+  const source = catalogue["standardbank-tanzania"];
+  await runSource(prisma, source, site.collect);
+  assert.ok(prisma.rows.length >= 1);
+  const decided = prisma.rows[0];
+  Object.assign(decided, { moderatedById: "admin-1", moderatedAt: new Date() });
+  // The board still answers, with only postings elsewhere.
+  site.postings = site.postings.map((posting) => ({ ...posting, location: { country: "za", city: "Johannesburg" } }));
+  const empty = await site.collect();
+  assert.equal(empty.length, 0);
+  assert.deepEqual(empty.health, { completeSnapshot: true });
+  await runSource(prisma, source, site.collect);
+  for (const job of prisma.rows) {
+    assert.equal(job.active, false, `${job.title} closed`);
+    assert.ok(!whereIs(job).includes("needsReview") && !whereIs(job).includes("live"));
+  }
+  assert.equal(decided.moderationStatus, "PUBLISHED", "an administrator's decision keeps its status");
+});
+
+test("a board that cannot be read closes nothing, even when it would have been empty", async () => {
+  const prisma = createMemoryPrisma();
+  const site = greenhouseSite();
+  const source = catalogue["one-acre-fund-careers"];
+  await runSource(prisma, source, site.collect);
+  const active = prisma.rows.filter((job) => job.active).length;
+  site.postings = "not a list";
+  const run = await runSource(prisma, source, site.collect);
+  assert.ok(run.failure, "malformed data is a failure");
+  assert.equal(prisma.rows.filter((job) => job.active).length, active);
 });

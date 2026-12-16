@@ -96,6 +96,20 @@ function renderHealthSummary(report) {
       `| Source | Classified | Needs review |\n` +
       `| --- | ---: | ---: |\n${classificationRows}\n`
     : "";
+  // Phase 3.4: how many collected vacancies each work level has, so gaps in
+  // coverage (casual, vocational, no formal qualification) stay visible.
+  const levelSources = report.sources.filter((source) => source.workLevels);
+  const levelNames = ["professional", "entry-level", "vocational", "skilled", "casual", "no-formal-qualification", "unclassified"];
+  const levelTotals = levelNames.map((level) =>
+    levelSources.reduce((sum, source) => sum + (source.workLevels[level] || 0), 0));
+  const workLevels = levelSources.length
+    ? `\n### Work-level coverage\n\n` +
+      `| Source | ${levelNames.join(" | ")} |\n` +
+      `| --- |${levelNames.map(() => " ---: |").join("")}\n` +
+      levelSources.map((source) =>
+        `| ${source.source} | ${levelNames.map((level) => source.workLevels[level] || 0).join(" | ")} |`).join("\n") +
+      `\n| **All sources** | ${levelTotals.map((total) => `**${total}**`).join(" | ")} |\n`
+    : "";
   const verificationRows = report.sources
     .filter((source) => source.verificationFailures)
     .map(({ source, verificationFailures: reasons }) =>
@@ -118,7 +132,7 @@ function renderHealthSummary(report) {
 | Source | Found | Created | Updated | Held for review | Blocked | Merged duplicates | Archived | Duration (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ${rows}
-${classifications}${verification}${warnings}${failures}`;
+${classifications}${workLevels}${verification}${warnings}${failures}`;
 }
 
 function writeHealthReport(report, {

@@ -24,6 +24,7 @@ const { collectWorkdayJobs } = require("./sources/platforms/workday");
 const { collectGreenhouseJobs } = require("./sources/platforms/greenhouse");
 const { collectVerifiedAgencyJobs } = require("./sources/verified-agency");
 const { summarizeClassifications } = require("./lib/categories");
+const { summarizeWorkLevels } = require("./lib/work-levels");
 const {
   applySourceSettings,
   getSourceCatalog,
@@ -312,6 +313,7 @@ async function runScrapers({ dryRun = false, requestedSources = new Set() } = {}
           ...sourceHealth,
           heldForVerification: prepared.held.length,
           classification: summarizeClassifications(prepared.jobs),
+          workLevels: summarizeWorkLevels(prepared.jobs).levels,
           durationMs: Date.now() - sourceStartedAt,
         });
         if (sourceHealth.unverified) {

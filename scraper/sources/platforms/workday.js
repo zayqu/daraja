@@ -95,7 +95,7 @@ async function collectSummaries(settings, fetchFn) {
   });
   const facetId = countryFacetId(first.facets, settings.countryName);
   if (facetId === undefined) throw new Error(`${settings.label} returned no country filter.`);
-  if (facetId === null) return [];
+  if (facetId === null) return Object.assign([], { complete: true });
 
   const postings = [];
   for (let offset = 0; offset < MAX_POSTINGS; offset += PAGE_SIZE) {
@@ -105,7 +105,10 @@ async function collectSummaries(settings, fetchFn) {
     });
     if (!Array.isArray(page.jobPostings)) throw new Error(`${settings.label} returned malformed data.`);
     postings.push(...page.jobPostings);
-    if (page.jobPostings.length < PAGE_SIZE || postings.length >= Number(page.total || 0)) break;
+    if (page.jobPostings.length < PAGE_SIZE || postings.length >= Number(page.total || 0)) {
+      postings.complete = true;
+      break;
+    }
   }
   return postings;
 }
@@ -208,7 +211,12 @@ async function collectWorkdayJobs(source, { fetchFn } = {}) {
     company: settings.defaultCompanyName,
   });
   skipped += result.rejected || 0;
-  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  // Complete only when every advert on the board was listed and read.
+  if (skipped || summaries.complete !== true) {
+    result.health = { incompleteSnapshot: true, skipped, ...(summaries.complete !== true && { truncated: true }) };
+  } else {
+    result.health = { completeSnapshot: true };
+  }
   return result;
 }
 

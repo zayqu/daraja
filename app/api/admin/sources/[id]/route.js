@@ -4,9 +4,18 @@ import prisma from "@/lib/prisma";
 import { readProtectedJson } from "@/lib/request-security";
 import sourceSettings from "@/scraper/lib/source-settings";
 import verifiedAgency from "@/scraper/sources/verified-agency";
+import platforms from "@/scraper/sources/platforms";
 
 const { applySourceSettings, getSourceCatalog, parseSourceInput } = sourceSettings;
 const { collectVerifiedAgencyJobs } = verifiedAgency;
+const { PLATFORMS } = platforms;
+
+// Sources whose details an administrator may edit: website-reader sources,
+// and careers-platform sources an administrator added (catalogue platform
+// sources keep their catalogue settings).
+function editable(source) {
+  return source.adapter === "verified-agency" || (Boolean(PLATFORMS[source.adapter]) && source.addedByAdmin === true);
+}
 const TEST_TIMEOUT_MS = 45_000;
 
 async function adminRequest(request, scope) {
@@ -28,7 +37,7 @@ async function adminRequest(request, scope) {
 async function findSource(id) {
   const rows = await prisma.scraperSourceSetting.findMany();
   const source = applySourceSettings(getSourceCatalog(), rows).find((entry) => entry.id === id) || null;
-  return { source, row: rows.find((entry) => entry.sourceId === id) || null };
+  return { source, rows, row: rows.find((entry) => entry.sourceId === id) || null };
 }
 
 function audit(tx, actor, action, id, metadata = {}) {
@@ -43,16 +52,19 @@ export async function PATCH(request, { params }) {
   const { actor, body, error } = await adminRequest(request, "admin-source-edit");
   if (error) return error;
   const { id } = await params;
-  const { source } = await findSource(id);
+  const { source, rows } = await findSource(id);
   if (!source) return NextResponse.json({ error: "Unknown source" }, { status: 404 });
 
   let data = {};
   let action = "SOURCE_EDITED";
   if (body.source && typeof body.source === "object") {
-    if (source.adapter !== "verified-agency") {
+    if (!editable(source)) {
       return NextResponse.json({ error: "This built-in source has a fixed scraper; only on/off and review rules can change" }, { status: 409 });
     }
-    const { row, error: invalid } = parseSourceInput(body.source);
+    const { row, error: invalid } = parseSourceInput(body.source, {
+      existingSources: applySourceSettings(getSourceCatalog(), rows),
+      currentId: id,
+    });
     if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
     const { enabled, autoPublish, ...details } = row;
     data = {
@@ -107,20 +119,22 @@ export async function DELETE(request, { params }) {
 }
 
 // Test: collect this source once without saving anything and report what
-// would be imported. Configurable sources only; no browser is started.
+// would be imported. Website-reader and careers-platform sources; no browser
+// is started.
 export async function POST(request, { params }) {
   const { actor, error } = await adminRequest(request, "admin-source-test");
   if (error) return error;
   const { id } = await params;
   const { source } = await findSource(id);
   if (!source) return NextResponse.json({ error: "Unknown source" }, { status: 404 });
-  if (source.adapter !== "verified-agency") {
+  const platform = PLATFORMS[source.adapter];
+  if (source.adapter !== "verified-agency" && !platform) {
     return NextResponse.json({ error: "Built-in scrapers are checked by the scheduled run; see its report instead" }, { status: 409 });
   }
   let timer;
   try {
     const jobs = await Promise.race([
-      collectVerifiedAgencyJobs(source, { render: null }),
+      platform ? platform.collect(source) : collectVerifiedAgencyJobs(source, { render: null }),
       new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error("The test took too long and was stopped")), TEST_TIMEOUT_MS);
       }),

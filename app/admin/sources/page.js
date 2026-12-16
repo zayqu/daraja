@@ -5,18 +5,24 @@ import styles from "@/components/dashboard/dashboard.module.css";
 import { requireAdminPage } from "@/lib/admin-guard";
 import prisma from "@/lib/prisma";
 import sourceSettings from "@/scraper/lib/source-settings";
+import platforms from "@/scraper/sources/platforms";
 
 const { applySourceSettings, getSourceCatalog } = sourceSettings;
+const { PLATFORMS } = platforms;
 
 export const dynamic = "force-dynamic";
 
 // Plain data for the client controls (no functions, no Dates).
 function clientSource(source) {
+  const platform = PLATFORMS[source.adapter];
   return {
     id: source.id,
     name: source.name,
     url: source.url,
-    configurable: source.adapter === "verified-agency",
+    // Catalogue platform sources keep their catalogue settings.
+    configurable: source.adapter === "verified-agency" || (Boolean(platform) && source.addedByAdmin === true),
+    reader: platform ? "platform" : "website",
+    platformLabel: platform?.label || "",
     recruiterName: source.recruiterName || "",
     countryFilter: source.countryFilter || "",
     discovery: source.discovery || {},
@@ -83,6 +89,7 @@ export default async function AdminSourcesPage() {
                       <a href={source.url} target="_blank" rel="noreferrer nofollow">{source.url}</a>
                     </span>
                     {source.addedByAdmin ? <Badge tone="blue">Added by admin</Badge> : null}
+                    {PLATFORMS[source.adapter] ? <Badge tone="gray">{PLATFORMS[source.adapter].label} reader</Badge> : null}
                   </td>
                   <td data-label="Live jobs">{liveBySource[source.id] || 0}</td>
                   <td data-label="Last update">{formatDate(lastSeen[source.id])}</td>

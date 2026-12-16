@@ -82,7 +82,10 @@ test("generic legacy records are archived reversibly", async () => {
   };
 
   const count = await archiveGenericJobTitles(prisma);
-  assert.equal(count, 3);
+  assert.equal(count, 6, "both closing steps report their counts");
   assert.deepEqual(updates[0].where.id.in, ["bad-1", "bad-2", "bad-3"]);
-  assert.deepEqual(updates[0].data, { active: false });
+  assert.equal(updates[0].where.moderationStatus, "PENDING_REVIEW");
+  assert.equal(updates[0].data.moderationStatus, "ARCHIVED");
+  assert.deepEqual(updates[1].where.id.in, ["bad-1", "bad-2", "bad-3"]);
+  assert.deepEqual(updates[1].data, { active: false });
 });

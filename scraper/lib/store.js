@@ -44,6 +44,30 @@ function isGenericJobTitle(value, { company, source } = {}) {
   );
 }
 
+// Closes the matching active jobs. A closed job that is still awaiting review
+// and that no administrator has touched is archived with a note, so it leaves
+// the "Needs review" queue (which lists pending jobs whether active or not).
+// Jobs an administrator edited or decided only become inactive: their
+// moderation status stays the administrator's.
+async function closeJobs(prisma, where, note) {
+  const untouchedPending = await prisma.job.updateMany({
+    where: {
+      ...where,
+      active: true,
+      moderationStatus: "PENDING_REVIEW",
+      adminEditedAt: null,
+      moderatedById: null,
+      moderatedAt: null,
+    },
+    data: { active: false, moderationStatus: "ARCHIVED", moderationNote: note },
+  });
+  const rest = await prisma.job.updateMany({
+    where: { ...where, active: true },
+    data: { active: false },
+  });
+  return untouchedPending.count + rest.count;
+}
+
 async function archiveGenericJobTitles(prisma) {
   if (typeof prisma?.job?.findMany !== "function") return 0;
   const activeJobs = await prisma.job.findMany({
@@ -55,11 +79,11 @@ async function archiveGenericJobTitles(prisma) {
     .map((job) => job.id);
 
   if (!invalidIds.length) return 0;
-  const result = await prisma.job.updateMany({
-    where: { id: { in: invalidIds } },
-    data: { active: false },
-  });
-  return result.count;
+  return closeJobs(
+    prisma,
+    { id: { in: invalidIds } },
+    "Archived automatically: the title is a generic vacancy heading, not one job."
+  );
 }
 
 async function archiveExpiredJobs(prisma, now = new Date()) {
@@ -96,27 +120,13 @@ async function archiveMissingSourceJobs(
       .filter(Boolean)
   )];
 
+  const note = "Archived automatically: the employer no longer lists this vacancy.";
   if (!currentSourceIds.length) {
     if (!archiveEmptySnapshot) return 0;
-    const result = await prisma.job.updateMany({
-      where: {
-        source,
-        active: true,
-      },
-      data: { active: false },
-    });
-    return result.count;
+    return closeJobs(prisma, { source }, note);
   }
 
-  const result = await prisma.job.updateMany({
-    where: {
-      source,
-      active: true,
-      sourceId: { notIn: currentSourceIds },
-    },
-    data: { active: false },
-  });
-  return result.count;
+  return closeJobs(prisma, { source, sourceId: { notIn: currentSourceIds } }, note);
 }
 
 const EXISTING_SELECT = {
@@ -427,7 +437,12 @@ async function saveJobs(
   prisma,
   jobs,
   source,
-  { archiveEmptySnapshot = false, replay = false, snapshotComplete = true } = {}
+  {
+    archiveEmptySnapshot = false,
+    replay = false,
+    snapshotComplete = true,
+    completeSnapshot = false,
+  } = {}
 ) {
   const now = new Date();
   const counts = {
@@ -567,12 +582,23 @@ async function saveJobs(
   // live now, so it never archives jobs that are missing from it. Nor does a
   // run whose reader reports it skipped postings it could not read
   // (snapshotComplete false): a skipped posting is not a closed one.
-  const sourceSnapshotVerified = !replay && snapshotComplete && jobs.length > 0 &&
-    jobs.every((job) => !(job.reviewReasons || []).length) &&
-    jobs.every((job) => job.originalEvidence?.verified === true);
+  // A platform reader that read every advert on the employer's own board
+  // (completeSnapshot true) is authoritative even when some adverts are held
+  // for review: a held advert is still listed, so it is not closed, and an
+  // advert the employer removed is closed. Other readers (ordinary websites,
+  // which may be capped) still need every job verified and unheld.
+  // A complete list with no advert means the employer lists none now (a
+  // reader that cannot read the board throws instead), so its jobs close.
+  const sourceSnapshotVerified = !replay && snapshotComplete && (
+    completeSnapshot === true || (
+      jobs.length > 0 &&
+      jobs.every((job) => !(job.reviewReasons || []).length) &&
+      jobs.every((job) => job.originalEvidence?.verified === true)
+    )
+  );
   const missingFromSourceArchived = sourceSnapshotVerified
     ? await archiveMissingSourceJobs(
-        prisma, jobs, source, { archiveEmptySnapshot }
+        prisma, jobs, source, { archiveEmptySnapshot: archiveEmptySnapshot || completeSnapshot === true }
       )
     : 0;
   const invalidTitlesArchived = await archiveGenericJobTitles(prisma);

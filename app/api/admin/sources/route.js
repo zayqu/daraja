@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { readProtectedJson } from "@/lib/request-security";
 import sourceSettings from "@/scraper/lib/source-settings";
 
-const { getSourceCatalog, parseSourceInput } = sourceSettings;
+const { applySourceSettings, getSourceCatalog, parseSourceInput } = sourceSettings;
 
 // Add a new job website. New sources start switched off and held for review
 // (docs/JOB-SOURCE-POLICY.md) until an administrator tests and approves them.
@@ -20,9 +20,13 @@ export async function POST(request) {
   });
   if (error) return error;
 
-  const rows = await prisma.scraperSourceSetting.findMany({ select: { sourceId: true } });
+  const rows = await prisma.scraperSourceSetting.findMany();
   const existingIds = [...getSourceCatalog().map((source) => source.id), ...rows.map((row) => row.sourceId)];
-  const { row, error: invalid } = parseSourceInput({ ...body, enabled: false, autoPublish: false }, { isNew: true, existingIds });
+  const existingSources = applySourceSettings(getSourceCatalog(), rows);
+  const { row, error: invalid } = parseSourceInput(
+    { ...body, enabled: false, autoPublish: false },
+    { isNew: true, existingIds, existingSources }
+  );
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
 
   const setting = await prisma.$transaction(async (tx) => {
@@ -35,7 +39,7 @@ export async function POST(request) {
         action: "SOURCE_CREATED",
         entityType: "ScraperSource",
         entityId: row.sourceId,
-        metadata: { name: row.name, url: row.url },
+        metadata: { name: row.name, url: row.url, adapter: row.adapter },
       },
     });
     return created;

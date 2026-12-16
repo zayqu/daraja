@@ -102,7 +102,9 @@ test("one reader serves any Workday employer from catalogue settings", async () 
 
 test("Workday reader returns nothing when the country has no postings, and fails when the filter is gone", async () => {
   const none = async () => response({ total: 3, facets: [{ facetParameter: "locationCountry", values: [{ descriptor: "Kenya", id: "ke" }] }], jobPostings: [] });
-  assert.deepEqual(await workday.collectWorkdayJobs(SOURCE, { fetchFn: none }), []);
+  const empty = await workday.collectWorkdayJobs(SOURCE, { fetchFn: none });
+  assert.deepEqual([...empty], []);
+  assert.deepEqual(empty.health, { completeSnapshot: true });
   const gone = async () => response({ total: 3, facets: [], jobPostings: [] });
   await assert.rejects(workday.collectWorkdayJobs(SOURCE, { fetchFn: gone }), /no country filter/);
   const refused = async () => response({}, 415);

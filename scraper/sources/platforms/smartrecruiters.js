@@ -187,6 +187,7 @@ async function collectPostingSummaries(root, fetchFn, label) {
       page.content.length < PAGE_SIZE ||
       postings.length >= Number(page.totalFound || 0)
     ) {
+      postings.complete = true;
       break;
     }
   }
@@ -235,7 +236,12 @@ async function collectSmartRecruitersJobs(source, { fetchFn = fetch } = {}) {
     company: settings.defaultCompanyName,
   });
   skipped += result.rejected || 0;
-  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  // Complete only when every advert on the board was listed and read.
+  if (skipped || summaries.complete !== true) {
+    result.health = { incompleteSnapshot: true, skipped, ...(summaries.complete !== true && { truncated: true }) };
+  } else {
+    result.health = { completeSnapshot: true };
+  }
   return result;
 }
 

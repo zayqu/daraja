@@ -217,7 +217,9 @@ async function collectGreenhouseJobs(source, { fetchFn } = {}) {
     company: settings.defaultCompanyName,
   });
   skipped += result.rejected || 0;
-  if (skipped) result.health = { incompleteSnapshot: true, skipped };
+  // The board API returns every advert in one response, so a run with no
+  // unread advert is a complete list of the employer's open vacancies.
+  result.health = skipped ? { incompleteSnapshot: true, skipped } : { completeSnapshot: true };
   return result;
 }
 

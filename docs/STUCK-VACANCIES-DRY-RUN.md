@@ -1,6 +1,8 @@
 # Stuck vacancies in the review queue: dry run (16 December 2026)
 
-Status: read-only report. Nothing in production has been changed. Applying any cleanup needs a separate owner approval.
+Status: read-only report. Nothing in production has been changed.
+
+Outcome (owner decision, 16 Dec 2026): no manual cleanup. Standard Bank's 3 records were closed by #293 on its first run (run #1060). The AjiraWeb, Ajira and stale Fursa records are handled by the existing 14-day listing window (D-045), now applied to vacancies in review as well: see "Resolution" at the end.
 
 Source: read-only `SELECT` queries on the production database (Neon project `daraja`, branch `production`, database `daraja`; 1,969 job records, last update 16 Dec 2026 11:03 UTC). "Last seen" is the record's `updatedAt`: every scheduled run rewrites a pending job that no administrator edited, so for these records it is the last run that still found the advert.
 
@@ -68,3 +70,7 @@ Each archived record would get a `JOB_DATA_CORRECTED`-style audit entry, as in t
 - Group A: no (#293).
 - Standard Bank and other platform sources: no (#293).
 - AjiraWeb, Ajira and Fursa jobs with no closing date: yes, until there is a rule for jobs that have no closing date and are no longer seen. Such a rule (criteria 1-4 applied by each run) is a change to the expiry policy, so it is listed for an owner decision, not built.
+
+## Resolution (16 December 2026)
+
+These records fell outside the approved 14-day policy because its dates are only recorded when an administrator publishes. The publish step already refuses a vacancy without a deadline once 14 days have passed since its first discovery, but the review queue never applied that date, so unpublishable records stayed in the queue. The review queue and the lifecycle now apply the same rule, from the same dates (`lib/listing-expiry.js`): no separate expiry policy and no manual archiving. Impact at the time of the fix: Ajira 1, AjiraWeb 5 and Fursa 64 leave the queue and show under Closed; an official deadline found later brings a record back.

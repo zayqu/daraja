@@ -596,3 +596,53 @@ test("employer submissions and published listings are unaffected by the review w
   const published = { moderationStatus: "PUBLISHED", active: true, source: "ajira", deadline: null, listingExpiresAt: new Date(now.getTime() + 86400000), createdAt: old };
   assert.ok(whereIs(published, now).includes("live") && whereIs(published, now).includes("publicListing"));
 });
+
+// ---- Phase 3.4: every work level through the whole pipeline ----
+const { workLevel } = require("../scraper/lib/work-levels");
+const { createHealthReport, renderHealthSummary } = require("../scraper/lib/health");
+
+test("vacancies at every work level are collected, classified and treated alike, and the run reports coverage", async () => {
+  const prisma = createMemoryPrisma();
+  const site = websiteSite();
+  site.ids = [
+    ["51", "Senior Accountant"],
+    ["52", "Graduate Trainee - Finance"],
+    ["53", "Motor Vehicle Mechanic"],
+    ["54", "Truck Drivers"],
+    ["55", "Casual Labourer - Construction Site"],
+    ["56", "Cleaners"],
+  ];
+  const jobs = await site.collect();
+  assert.equal(jobs.length, 6);
+  const run = await runSource(prisma, site.source, async () => jobs);
+  assert.ok(!run.failure, run.failure);
+  const byTitle = Object.fromEntries(prisma.rows.map((row) => [row.title, row]));
+  const expected = {
+    "Senior Accountant": ["Accounting & Audit", "professional"],
+    "Graduate Trainee - Finance": ["Internships & Graduate Programs", "entry-level"],
+    "Motor Vehicle Mechanic": ["Engineering", "vocational"],
+    "Truck Drivers": ["Logistics & Transport", "skilled"],
+    "Casual Labourer - Construction Site": ["Construction & Real Estate", "casual"],
+    "Cleaners": ["Hospitality & Tourism", "no-formal-qualification"],
+  };
+  for (const [title, [category, level]] of Object.entries(expected)) {
+    assert.ok(byTitle[title], `${title} saved`);
+    assert.equal(byTitle[title].category, category, `${title} category`);
+    assert.equal(workLevel(byTitle[title]).level, level, `${title} level`);
+  }
+  // The level never changes how a vacancy is checked or published.
+  assert.equal(new Set(prisma.rows.map((row) => `${row.moderationStatus}:${row.active}`)).size, 1);
+
+  // The runner adds each source's coverage to the health report.
+  const runner = readFileSync(path.join(__dirname, "..", "scraper", "run.js"), "utf8");
+  assert.match(runner, /workLevels: summarizeWorkLevels\(prepared\.jobs\)\.levels/);
+  const { summarizeWorkLevels } = require("../scraper/lib/work-levels");
+  const report = createHealthReport({
+    startedAt: new Date(),
+    summaries: [{ source: site.source.id, found: jobs.length, created: 6, updated: 0, workLevels: summarizeWorkLevels(jobs).levels }],
+  });
+  const summary = renderHealthSummary(report);
+  assert.match(summary, /### Work-level coverage/);
+  assert.match(summary, /\| example-agency \| 1 \| 1 \| 1 \| 1 \| 1 \| 1 \| 0 \|/);
+  assert.match(summary, /\| \*\*All sources\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*1\*\* \| \*\*0\*\* \|/);
+});

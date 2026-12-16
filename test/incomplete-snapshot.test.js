@@ -52,8 +52,9 @@ test("an incomplete run never closes jobs missing from it; a complete one still 
 test("the runner passes the reader's report to the save step and warns", () => {
   const run = readFileSync(path.join(__dirname, "..", "scraper/run.js"), "utf8");
   assert.match(run, /saveJobs\(prisma, prepared\.jobs, source\.id, saveOptions\(sourceHealth\)\)/);
-  assert.deepEqual(saveOptions({ incompleteSnapshot: true, skipped: 2 }), { archiveEmptySnapshot: false, snapshotComplete: false });
-  assert.deepEqual(saveOptions(undefined), { archiveEmptySnapshot: false, snapshotComplete: true });
+  assert.deepEqual(saveOptions({ incompleteSnapshot: true, skipped: 2 }), { archiveEmptySnapshot: false, snapshotComplete: false, completeSnapshot: false });
+  assert.deepEqual(saveOptions(undefined), { archiveEmptySnapshot: false, snapshotComplete: true, completeSnapshot: false });
+  assert.deepEqual(saveOptions({ completeSnapshot: true }), { archiveEmptySnapshot: false, snapshotComplete: true, completeSnapshot: true });
   assert.match(run, /could not be read; jobs missing from this run were not closed/);
 });
 
@@ -94,7 +95,7 @@ test("Greenhouse: an unclear location makes the run incomplete; a role clearly e
   const run = (jobs) => greenhouse.collectGreenhouseJobs(source, { fetchFn: async () => response({ jobs }) });
   const clear = await run([posting(1, "Iringa, Tanzania"), posting(2, "{{Fill In}}", [{ name: "Muramvya", location: "Muramvya, Burundi" }])]);
   assert.equal(clear.length, 1);
-  assert.equal(clear.health, undefined, "a Burundi role is not ours, not unread");
+  assert.deepEqual(clear.health, { completeSnapshot: true }, "a Burundi role is not ours, not unread");
   for (const unclear of [posting(3, "{{Fill In}}"), posting(4, "Head Office"), posting(5, "")]) {
     const result = await run([posting(1, "Iringa, Tanzania"), unclear]);
     assert.deepEqual(result.health, { incompleteSnapshot: true, skipped: 1 }, unclear.location.name || "empty");
@@ -145,7 +146,7 @@ test("Greenhouse: every rejection of a target-country or uncertain advert marks 
     assert.deepEqual(jobs.health, { incompleteSnapshot: true, skipped: 1 }, label);
   }
   const foreign = await run({ ...base, id: 4, location: { name: "Kampala, Uganda" } });
-  assert.equal(foreign.health, undefined, "a role positively in Uganda is not ours");
+  assert.deepEqual(foreign.health, { completeSnapshot: true }, "a role positively in Uganda is not ours");
 });
 
 test("SmartRecruiters: a local posting that cannot be mapped marks the run incomplete", async () => {

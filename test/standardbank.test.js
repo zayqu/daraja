@@ -106,7 +106,8 @@ test("an empty verified Tanzania feed is healthy", async () => {
         ],
       }),
   });
-  assert.deepEqual(jobs, []);
+  assert.deepEqual([...jobs], []);
+  assert.deepEqual(jobs.health, { completeSnapshot: true });
 });
 
 test("rejects inactive jobs and non-official application destinations", () => {

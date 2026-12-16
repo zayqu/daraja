@@ -20,15 +20,15 @@ test("authoritative source snapshots archive vacancies that disappeared", async 
     "ajira"
   );
 
-  assert.equal(count, 2);
+  assert.equal(count, 4, "untouched pending jobs plus the rest");
+  const where = { source: "ajira", sourceId: { notIn: ["100", "101"] }, active: true };
+  // Pending jobs no administrator touched leave the review queue with a note.
   assert.deepEqual(updates[0], {
-    where: {
-      source: "ajira",
-      active: true,
-      sourceId: { notIn: ["100", "101"] },
-    },
-    data: { active: false },
+    where: { ...where, moderationStatus: "PENDING_REVIEW", adminEditedAt: null, moderatedById: null, moderatedAt: null },
+    data: { active: false, moderationStatus: "ARCHIVED", moderationNote: "Archived automatically: the employer no longer lists this vacancy." },
   });
+  // Everything else, including administrator decisions, only becomes inactive.
+  assert.deepEqual(updates[1], { where, data: { active: false } });
 });
 
 test("empty snapshots do not mass-archive existing vacancies", async () => {

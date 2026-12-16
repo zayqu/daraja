@@ -20,7 +20,7 @@ const { saveJobs, archiveExpiredJobs } = require("../scraper/lib/store");
 const { prepareVerifiedVacancies } = require("../scraper/lib/verified-publication");
 const { saveOptions, deniedHttpStatus } = require("../scraper/run");
 const { getSourceCatalog } = require("../scraper/lib/source-settings");
-const { openListingWhere, listableWhere } = require("../lib/listing-expiry");
+const { openListingWhere, listableWhere, reviewOpenWhere, reviewClosedWhere, reviewWindowCutoff, listingStart, computeListingExpiry } = require("../lib/listing-expiry");
 const greenhouse = require("../scraper/sources/platforms/greenhouse");
 const workday = require("../scraper/sources/platforms/workday");
 const smartrecruiters = require("../scraper/sources/platforms/smartrecruiters");
@@ -38,9 +38,9 @@ const response = (body, status = 200) => ({
 
 // ---- Admin and public views (mirrors lib/admin-queue.js and app/admin/jobs/page.js) ----
 const views = (now) => ({
-  needsReview: { moderationStatus: "PENDING_REVIEW", OR: [{ deadline: null }, { deadline: { gte: now } }] },
+  needsReview: { moderationStatus: "PENDING_REVIEW", ...reviewOpenWhere(now) },
   live: { moderationStatus: "PUBLISHED", active: true },
-  closed: { OR: [{ moderationStatus: "PUBLISHED", active: false }, { moderationStatus: "PENDING_REVIEW", deadline: { lt: now } }] },
+  closed: { OR: [{ moderationStatus: "PUBLISHED", active: false }, { moderationStatus: "PENDING_REVIEW", ...reviewClosedWhere(now) }] },
   archived: { moderationStatus: "ARCHIVED" },
   publicListing: { moderationStatus: "PUBLISHED", active: true, AND: [openListingWhere(now), listableWhere()] },
 });
@@ -50,8 +50,8 @@ function whereIs(row, now = new Date()) {
 
 test("the admin view definitions used here match the application's own", () => {
   const queue = readFileSync(path.join(__dirname, "..", "lib", "admin-queue.js"), "utf8");
-  assert.match(queue, /moderationStatus: "PENDING_REVIEW",\s*OR: \[\{ deadline: null \}, \{ deadline: \{ gte: now \} \}\]/);
-  assert.match(queue, /\{ moderationStatus: "PUBLISHED", active: false \},\s*\{ moderationStatus: "PENDING_REVIEW", deadline: \{ lt: now \} \}/);
+  assert.match(queue, /return \{ moderationStatus: "PENDING_REVIEW", \.\.\.reviewOpenWhere\(now\) \};/);
+  assert.match(queue, /\{ moderationStatus: "PUBLISHED", active: false \},\s*\{ moderationStatus: "PENDING_REVIEW", \.\.\.reviewClosedWhere\(now\) \}/);
   const page = readFileSync(path.join(__dirname, "..", "app", "admin", "jobs", "page.js"), "utf8");
   assert.match(page, /status === "live"\) return \{ moderationStatus: "PUBLISHED", active: true \}/);
   assert.match(page, /\["REJECTED", "ARCHIVED", "DRAFT"\]\.includes\(status\)\) return \{ moderationStatus: status \}/);
@@ -272,7 +272,7 @@ for (const [kind, config] of Object.entries(SITES)) {
     // 7. The closing date passes: the job leaves Live, Needs review and public listings.
     const later = new Date("2100-01-01T00:00:00Z");
     await archiveExpiredJobs(prisma, later);
-    for (const row of prisma.rows.filter((entry) => entry.deadline)) {
+    for (const row of prisma.rows) {
       const where = whereIs(row, later);
       assert.ok(!where.includes("live") && !where.includes("needsReview") && !where.includes("publicListing"), `${row.title} closed after its deadline (${where})`);
     }
@@ -549,4 +549,50 @@ test("a board that cannot be read closes nothing, even when it would have been e
   const run = await runSource(prisma, source, site.collect);
   assert.ok(run.failure, "malformed data is a failure");
   assert.equal(prisma.rows.filter((job) => job.active).length, active);
+});
+
+// ---- The 14-day listing window for vacancies in review without a deadline ----
+test("the review window ends exactly when the publish step starts refusing (D-045)", () => {
+  const now = new Date("2026-12-16T09:00:00Z");
+  for (let hours = 0; hours < 24 * 40; hours += 1) {
+    const createdAt = new Date(now.getTime() - hours * 3600 * 1000);
+    const refused = computeListingExpiry(listingStart({ discoveredAt: createdAt }, now)) < now;
+    assert.equal(createdAt < reviewWindowCutoff(now), refused, `discovered ${createdAt.toISOString()}`);
+  }
+});
+
+test("a vacancy in review without a deadline leaves the queue when its 14-day window passes, and a refresh does not bring it back", async () => {
+  const prisma = createMemoryPrisma();
+  const site = smartRecruitersSite();
+  const source = { ...catalogue["standardbank-tanzania"], publishPolicy: { ...catalogue["standardbank-tanzania"].publishPolicy, autoPublish: false } };
+  site.postings = site.postings.map((posting) => ({ ...posting, validThrough: null }));
+  await runSource(prisma, source, site.collect);
+  const job = prisma.rows[0];
+  assert.equal(job.deadline, null);
+  assert.deepEqual(whereIs(job).filter((view) => view !== "publicListing"), ["needsReview"]);
+  // Discovered 13 days ago: still publishable, still in the queue.
+  job.createdAt = new Date(Date.now() - 13 * 86400000);
+  assert.ok(whereIs(job).includes("needsReview"));
+  // Discovered 16 days ago: the publish step would refuse it.
+  job.createdAt = new Date(Date.now() - 16 * 86400000);
+  await archiveExpiredJobs(prisma);
+  assert.equal(job.active, false);
+  assert.deepEqual(whereIs(job), ["closed"]);
+  // The employer still lists it: the next run refreshes it, the queue still excludes it.
+  await runSource(prisma, source, site.collect);
+  assert.equal(prisma.rows.length, 2, "no duplicate");
+  assert.deepEqual(whereIs(job), ["closed"]);
+  assert.equal(job.active, false);
+  // An official deadline found later (Phase 3.5 or an admin edit) puts it back in the queue.
+  job.deadline = new Date(Date.now() + 10 * 86400000);
+  assert.ok(whereIs(job).includes("needsReview"));
+});
+
+test("employer submissions and published listings are unaffected by the review window", () => {
+  const now = new Date();
+  const old = new Date(now.getTime() - 30 * 86400000);
+  const submission = { moderationStatus: "PENDING_REVIEW", active: false, source: "daraja", deadline: new Date(now.getTime() + 5 * 86400000), listingExpiresAt: null, createdAt: old };
+  assert.deepEqual(whereIs(submission, now), ["needsReview"]);
+  const published = { moderationStatus: "PUBLISHED", active: true, source: "ajira", deadline: null, listingExpiresAt: new Date(now.getTime() + 86400000), createdAt: old };
+  assert.ok(whereIs(published, now).includes("live") && whereIs(published, now).includes("publicListing"));
 });

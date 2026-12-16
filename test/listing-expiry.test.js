@@ -110,8 +110,9 @@ test("Extensions are admin-only, need fresh evidence and keep a history", () => 
 test("Scraping never sets or resets the listing dates and archives expired listings", () => {
   const store = read("scraper/lib/store.js");
   assert.match(store, /listingStartedAt: _listingStartedAt,\s+listingExpiresAt: _listingExpiresAt,/);
-  assert.match(store, /where: \{ active: true, \.\.\.closedListingWhere\(now\) \}/);
-  assert.match(store, /where: \{ source, active: true, \.\.\.closedListingWhere\(now\) \}/);
+  assert.match(store, /\.\.\.closedListingWhere\(now\)\.OR,\s*\{ moderationStatus: "PENDING_REVIEW", \.\.\.reviewClosedWhere\(now\) \}/);
+  assert.match(store, /where: expiredWhere\(now\)/);
+  assert.match(store, /where: \{ source, \.\.\.expiredWhere\(now\) \}/);
   assert.deepEqual(expiry.closedListingWhere(new Date(0)), {
     OR: [{ deadline: { lt: new Date(0) } }, { deadline: null, listingExpiresAt: { lt: new Date(0) } }],
   });

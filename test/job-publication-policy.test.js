@@ -350,8 +350,10 @@ test("a published vacancy from a more authoritative source is not duplicated by 
 
 test("the admin review queue leaves out vacancies whose official deadline has passed", async () => {
   const queue = await readFile(path.join(__dirname, "..", "lib", "admin-queue.js"), "utf8");
-  assert.match(queue, /moderationStatus: "PENDING_REVIEW",\s*OR: \[\{ deadline: null \}, \{ deadline: \{ gte: now \} \}\]/);
-  assert.match(queue, /moderationStatus: "PENDING_REVIEW", deadline: \{ lt: now \}/);
+  // Past an official deadline, or (no deadline) past the 14-day listing window
+  // in which the publish step still accepts it (lib/listing-expiry.js).
+  assert.match(queue, /moderationStatus: "PENDING_REVIEW", \.\.\.reviewOpenWhere\(now\)/);
+  assert.match(queue, /moderationStatus: "PENDING_REVIEW", \.\.\.reviewClosedWhere\(now\)/);
   const jobsPage = await readFile(path.join(__dirname, "..", "app", "admin", "jobs", "page.js"), "utf8");
   assert.match(jobsPage, /if \(status === "PENDING_REVIEW"\) return reviewQueueWhere\(\)/);
   assert.match(jobsPage, /if \(status === "closed"\) return closedJobsWhere\(\)/);

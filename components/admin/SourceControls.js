@@ -70,6 +70,7 @@ const EMPTY = {
   recruiterName: "",
   countryFilter: "Tanzania",
   maxJobs: 50,
+  reader: "",
 };
 
 // Add or edit a configurable job website (recruiter / careers page).
@@ -89,12 +90,27 @@ export function SourceForm({ source = null, onDone }) {
           recruiterName: source.recruiterName || "",
           countryFilter: source.countryFilter || "Tanzania",
           maxJobs: source.discovery?.maxJobs || 50,
+          reader: source.reader || "",
         }
       : EMPTY
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The careers platform the jobs link belongs to (checked when it is entered).
+  const [platform, setPlatform] = useState(source?.platformLabel ? { label: source.platformLabel } : null);
   const set = (key) => (event) => setValues((current) => ({ ...current, [key]: event.target.value }));
+  const usesPlatform = Boolean(platform) && values.reader !== "website";
+
+  async function checkLink() {
+    if (!/^https:\/\//.test(values.url)) {
+      setPlatform(null);
+      return;
+    }
+    const { ok, payload } = await send("/api/admin/sources/detect", "POST", { url: values.url });
+    const found = ok ? payload.platform : null;
+    setPlatform(found);
+    setValues((current) => ({ ...current, reader: found ? (current.reader === "website" ? "website" : "platform") : "website" }));
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -144,15 +160,49 @@ export function SourceForm({ source = null, onDone }) {
       {error ? <p className={styles.alert} role="alert">{error}</p> : null}
       <div className={styles.formGrid}>
         {field("name", "Name", { required: true, placeholder: "e.g. Acme Recruitment" })}
-        {field("url", "Website jobs page", { required: true, type: "url", placeholder: "https://" })}
-        {field("listingPages", "Pages that list the jobs", { multiline: true, full: true, placeholder: "https://example.co.tz/jobs?page=1\nhttps://example.co.tz/jobs?page=2" }, "One address per line. Leave empty to use the jobs page above.")}
-        {field("allowedHosts", "Websites jobs may link to", { placeholder: "example.co.tz" }, "Comma separated. Defaults to the jobs page's website.")}
-        {field("detailPathPattern", "Job link pattern", { placeholder: "^/jobs/" }, "Only links whose path matches are treated as job ads.")}
-        {field("titleSelector", "Job title selector (optional)", { placeholder: "h1" })}
-        {field("descriptionSelector", "Description selector (optional)", { placeholder: ".job-description" })}
-        {field("recruiterName", "Recruiter name", { placeholder: "Shown as the source of the ad" })}
-        {field("countryFilter", "Only keep jobs in")}
-        {field("maxJobs", "Maximum jobs per run", { type: "number" })}
+        <div className={styles.field}>
+          <label htmlFor={`source-url-${source?.id || "new"}`}>Careers or jobs page</label>
+          <input
+            id={`source-url-${source?.id || "new"}`}
+            className={styles.input}
+            value={values.url}
+            onChange={set("url")}
+            onBlur={checkLink}
+            placeholder="https://"
+            type="url"
+            required
+          />
+          <p className={styles.help}>Paste the employer&apos;s careers link. Daraja checks whether it is on a careers platform it can read.</p>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor={`source-reader-${source?.id || "new"}`}>How Daraja reads it</label>
+          <select
+            id={`source-reader-${source?.id || "new"}`}
+            className={styles.input}
+            value={usesPlatform ? "platform" : "website"}
+            onChange={set("reader")}
+          >
+            {platform ? <option value="platform">{platform.label} careers platform (recommended)</option> : null}
+            <option value="website">Website reader (job pages on the site itself)</option>
+          </select>
+          <p className={styles.help}>
+            {platform
+              ? `This link is on ${platform.label}. Daraja reads its Tanzania vacancies directly from the platform.`
+              : "No supported careers platform found in this link; the website reader is used."}
+          </p>
+        </div>
+        {usesPlatform ? null : (
+          <>
+            {field("listingPages", "Pages that list the jobs", { multiline: true, full: true, placeholder: "https://example.co.tz/jobs?page=1\nhttps://example.co.tz/jobs?page=2" }, "One address per line. Leave empty to use the jobs page above.")}
+            {field("allowedHosts", "Websites jobs may link to", { placeholder: "example.co.tz" }, "Comma separated. Defaults to the jobs page's website.")}
+            {field("detailPathPattern", "Job link pattern", { placeholder: "^/jobs/" }, "Only links whose path matches are treated as job ads.")}
+            {field("titleSelector", "Job title selector (optional)", { placeholder: "h1" })}
+            {field("descriptionSelector", "Description selector (optional)", { placeholder: ".job-description" })}
+          </>
+        )}
+        {field("recruiterName", usesPlatform ? "Employer name" : "Recruiter name", { placeholder: usesPlatform ? "Used when an advert names no employer" : "Shown as the source of the ad" })}
+        {usesPlatform ? null : field("countryFilter", "Only keep jobs in")}
+        {usesPlatform ? null : field("maxJobs", "Maximum jobs per run", { type: "number" })}
       </div>
       <div className={styles.formActions}>
         {onDone ? <button type="button" className={styles.button} onClick={onDone}>Cancel</button> : null}
@@ -229,7 +279,7 @@ export function SourceActions({ source }) {
           ) : (
             <p className={styles.help}>Nothing found. Check the listing pages and the job link pattern.</p>
           )}
-          <p className={styles.help}>Nothing was saved. Switch the source on when the results look right.</p>
+          <p className={styles.help}>Nothing was saved. Switch the source on when the results look right. New vacancies are held for review until you allow automatic publication.</p>
         </div>
       ) : null}
       {mode === "edit" ? (

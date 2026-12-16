@@ -128,7 +128,7 @@ const EXISTING_SELECT = {
   moderationNote: true,
   adminEditedAt: true,
 };
-const POSSIBLE_SELECT = { ...EXISTING_SELECT, title: true, company: true, location: true, sourceUrl: true, applicationUrl: true };
+const POSSIBLE_SELECT = { ...EXISTING_SELECT, title: true, company: true, location: true, sourceUrl: true, applicationUrl: true, active: true };
 
 // The same vacancy is often named slightly differently by each source:
 // "Tanzania Human Resource Senior Coordinator" at "One Acre Fund - Tanzania"
@@ -325,13 +325,17 @@ function sameDayRange(value) {
 // same day (or, without a deadline, with the exact same title and employer)
 // are possible duplicates; only one with corroborating evidence is returned
 // (compareVacancies). Descriptions are read only for possible candidates.
-async function findSameVacancyListings(prisma, job, source) {
+// includeRetired: also return copies an earlier run made inactive while they
+// still wait for review, so they can be moved out of the review queue.
+async function findSameVacancyListings(prisma, job, source, { includeRetired = false } = {}) {
   if (typeof prisma?.job?.findMany !== "function") return [];
   const day = sameDayRange(job.deadline);
   const found = await prisma.job.findMany({
     where: {
       source: { not: source },
-      active: true,
+      ...(includeRetired
+        ? { OR: [{ active: true }, { active: false, moderationStatus: "PENDING_REVIEW" }] }
+        : { active: true }),
       moderationStatus: { not: "REJECTED" },
       ...(day
         ? { deadline: day }
@@ -364,6 +368,17 @@ async function findCrossSourceDuplicate(prisma, job, source) {
       ? candidate
       : best
   );
+}
+
+// A retired copy leaves the site and the review queue: it is archived with
+// a note saying which source lists the vacancy. No administrator decision is
+// recorded (moderatedById and moderatedAt stay empty).
+function retiredData(byListing) {
+  return {
+    active: false,
+    moderationStatus: "ARCHIVED",
+    moderationNote: `Archived automatically: the same vacancy is listed by ${byListing} (same official link or employer reference).`,
+  };
 }
 
 // A copy may be archived automatically only if no administrator has edited
@@ -459,7 +474,7 @@ async function saveJobs(
       if (!automaticallyReplaceable(listing)) continue;
       await prisma.job.update({
         where: { id: listing.id },
-        data: { active: false },
+        data: retiredData(source),
         select: { id: true },
       });
       counts.supersededArchived += 1;
@@ -488,14 +503,14 @@ async function saveJobs(
       // administrator edited, decided on or published are left as they are.
       // (Only such copies are looked up, to keep database work small.)
       const replaceable = automaticallyReplaceable(existing);
-      const listings = await findSameVacancyListings(prisma, job, source);
+      const listings = await findSameVacancyListings(prisma, job, source, { includeRetired: true });
       const better = replaceable
-        ? listings.find((listing) => sourcePolicy(listing.source).precedence < ownPrecedence)
+        ? listings.find((listing) => listing.active !== false && sourcePolicy(listing.source).precedence < ownPrecedence)
         : null;
-      if (better && sourcePolicy(better.source).precedence < ownPrecedence) {
+      if (better) {
         await prisma.job.update({
           where: { id: existing.id },
-          data: { active: false },
+          data: retiredData(better.source),
           select: { id: true },
         });
         counts.crossSourceDuplicates += 1;
@@ -520,7 +535,7 @@ async function saveJobs(
       // This source outranks the current listing: it becomes canonical.
       await write(duplicate, job, decision);
       counts.crossSourceDuplicates += 1;
-      await retireWeakerCopies(await findSameVacancyListings(prisma, job, source), duplicate.id);
+      await retireWeakerCopies(await findSameVacancyListings(prisma, job, source, { includeRetired: true }), duplicate.id);
       continue;
     }
 

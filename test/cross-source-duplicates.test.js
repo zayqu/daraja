@@ -125,7 +125,10 @@ const officialRow = { id: "official-row", source: "one-acre-fund-careers", title
 test("a weaker copy with evidence is archived by its own source's next run", async () => {
   const prisma = fakePrisma({ existing: boardRow, others: [officialRow] });
   const summary = await saveJobs(prisma, [lead], "fursa-tanzania");
-  assert.deepEqual(prisma.updates[0], { where: { id: "fursa-row" }, data: { active: false }, select: { id: true } });
+  assert.deepEqual(prisma.updates[0].where, { id: "fursa-row" });
+  assert.equal(prisma.updates[0].data.active, false);
+  assert.equal(prisma.updates[0].data.moderationStatus, "ARCHIVED", "it leaves the review queue");
+  assert.match(prisma.updates[0].data.moderationNote, /listed by one-acre-fund-careers/);
   assert.equal(prisma.updates.length, 1);
   assert.equal(summary.supersededArchived, 1);
 });
@@ -233,7 +236,10 @@ const liveOfficial = { id: "official-row", source: "one-acre-fund-careers", mode
 test("regression: refreshing the employer's own job retires a weaker copy with evidence", async () => {
   const prisma = fakePrisma({ existing: liveOfficial, others: [boardRow] });
   const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
-  assert.deepEqual(prisma.updates.find((update) => update.where.id === "fursa-row"), { where: { id: "fursa-row" }, data: { active: false }, select: { id: true } });
+  const retired = prisma.updates.find((update) => update.where.id === "fursa-row");
+  assert.equal(retired.data.active, false);
+  assert.equal(retired.data.moderationStatus, "ARCHIVED", "it leaves the review queue");
+  assert.equal(retired.data.moderatedById, undefined, "no administrator decision is recorded");
   assert.equal(prisma.updates.some((update) => update.where.id === "official-row"), false, "the published, edited job is left as it is");
   assert.equal(summary.supersededArchived, 1);
 });
@@ -273,4 +279,33 @@ test("a takeover also retires any further weaker copies of the same vacancy", as
   assert.ok(takenOver);
   assert.deepEqual(retired, [takenOver === "fursa-row" ? "second-lead" : "fursa-row"]);
   assert.equal(summary.supersededArchived, 1);
+});
+
+
+// 16 Dec 2026 production check: a retired copy was only made inactive, and
+// the admin review queue (selected by review status) still listed it.
+test("regression: a copy retired earlier but still waiting for review is archived on the next refresh", async () => {
+  const retiredEarlier = { ...boardRow, active: false, moderationStatus: "PENDING_REVIEW" };
+  const prisma = fakePrisma({ existing: liveOfficial, others: [retiredEarlier] });
+  const summary = await saveJobs(prisma, [official], "one-acre-fund-careers");
+  const update = prisma.updates.find((entry) => entry.where.id === "fursa-row");
+  assert.equal(update.data.moderationStatus, "ARCHIVED");
+  assert.equal(summary.supersededArchived, 1);
+  assert.ok(prisma.lookups[0].OR, "the lookup includes inactive copies still waiting for review");
+});
+
+test("an inactive copy never counts as the better listing", async () => {
+  const lead = { ...official, source: "fursa-tanzania", sourceId: "fursa-x", title: boardRow.title, company: boardRow.company, location: boardRow.location, sourceUrl: boardRow.sourceUrl, applicationUrl: boardRow.applicationUrl };
+  const inactiveOfficial = { ...officialRow, active: false, moderationStatus: "PENDING_REVIEW" };
+  const prisma = fakePrisma({ existing: boardRow, others: [inactiveOfficial] });
+  const summary = await saveJobs(prisma, [lead], "fursa-tanzania");
+  assert.equal(prisma.updates.some((entry) => entry.where.id === "fursa-row" && entry.data?.moderationStatus === "ARCHIVED"), false);
+  assert.equal(summary.supersededArchived, 0);
+});
+
+test("employer-submitted vacancies waiting for review are never archived by a scraper", async () => {
+  const submitted = { ...boardRow, id: "employer-row", source: "daraja", active: false, moderationStatus: "PENDING_REVIEW" };
+  const prisma = fakePrisma({ existing: liveOfficial, others: [submitted] });
+  await saveJobs(prisma, [official], "one-acre-fund-careers");
+  assert.equal(prisma.updates.some((entry) => entry.where.id === "employer-row"), false);
 });

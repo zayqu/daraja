@@ -1,4 +1,8 @@
 import Link from "next/link";
+import WhatsAppVacancyDraft from "@/components/admin/WhatsAppVacancyDraft";
+import { buildPublicJobWhere } from "@/lib/job-query";
+import { recentVacancyStart } from "@/lib/vacancy-share.mjs";
+import { SITE_ORIGIN } from "@/lib/site-config";
 import AdminRowActions, { BulkActions } from "@/components/admin/AdminRowActions";
 import { JobStatusBadge, PageHeader, Pagination, Panel, formatDate, pageNumber } from "@/components/dashboard/DashboardUi";
 import styles from "@/components/dashboard/dashboard.module.css";
@@ -86,6 +90,14 @@ function jobActions(job) {
 export default async function AdminJobsPage({ searchParams }) {
   await requireAdminPage("/admin/jobs");
   const params = await searchParams;
+  const prepareShare = params?.share === "whatsapp";
+  const now = new Date();
+  const shareJobs = prepareShare ? await prisma.job.findMany({
+    where: { ...buildPublicJobWhere("active", now), createdAt: { gte: recentVacancyStart(now), lte: now } },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 201,
+    select: { id: true, slug: true, title: true, company: true, deadline: true, listingExpiresAt: true, active: true, moderationStatus: true, createdAt: true },
+  }) : [];
   const q = String(params?.q || "").trim().slice(0, 120);
   const status = String(params?.status || "");
   const categories = await getCategoryNames();
@@ -142,8 +154,19 @@ export default async function AdminJobsPage({ searchParams }) {
       <PageHeader
         title="Jobs"
         description="Every vacancy on Daraja: scraped, employer-submitted and posted by you."
-        actions={<Link className={styles.buttonPrimary} href="/admin/jobs/new">Post a job</Link>}
+        actions={
+          <>
+            {!prepareShare && <Link className={styles.button} href="/admin/jobs?share=whatsapp" prefetch={false}>Prepare WhatsApp post</Link>}
+            <Link className={styles.buttonPrimary} href="/admin/jobs/new">Post a job</Link>
+          </>
+        }
       />
+
+      {prepareShare && (
+        <Panel title="WhatsApp vacancy draft">
+          <WhatsAppVacancyDraft jobs={shareJobs.slice(0, 200)} origin={SITE_ORIGIN} asOf={now.getTime()} truncated={shareJobs.length > 200} />
+        </Panel>
+      )}
 
       <Panel
         flush

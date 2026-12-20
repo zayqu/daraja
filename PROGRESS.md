@@ -2,6 +2,12 @@
 
 Last updated: 16 December 2026
 
+## 21 December 2026: Admin WhatsApp draft fallback (in review, not deployed)
+
+- Admin → Jobs → Prepare WhatsApp post runs on demand using the existing public-open filter and today/yesterday in Tanzania time. It ignores featured placement, reads no external source, and sends nothing. It needs no AI, migration, new cron or credentials.
+- The formatter uses only title, employer and the Daraja link. Missing official deadlines stay unspecified; internal expiry is only used for eligibility. The browser remembers copied entries by job ID and normalized title/employer. This history is not shared across browsers and does not import the workspace agent's history.
+- Seven focused Node tests passed, including expired/featured/pending jobs, the Tanzania day boundary, duplicate history, overflow and the existing admin gate. Staging browser verification and production deployment are not complete.
+
 ## 16 December 2026: Phase 3.5 slice 1, discovery leads checked at the employer's own advert (in review)
 
 - Production picture (read-only, Fursa leads of the last 30 days): 279 apply by email, 222 link to an employer website, 72 give no link, 68 link to a recruitment platform (mostly Workday: Absa, Bayer, Compassion, Diageo, FHI 360 and others; also Taleo, SuccessFactors, Workable, BambooHR), 2 to forms. Most vocational, skilled and no-qualification vacancies arrive this way (Phase 3.4 measurement), so verifying leads is what unlocks their publication.

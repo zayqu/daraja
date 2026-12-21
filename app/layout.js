@@ -7,11 +7,13 @@ import WebVitals from "@/components/WebVitals";
 import TrafficTracker from "@/components/TrafficTracker";
 import MobileDock from "@/components/ui/MobileDock";
 import {
+  adsManagerConfig,
   candidateCareerEnabled,
   employerPortalEnabled,
   loadSiteSettings,
-  monetagEnabled,
 } from "@/lib/features";
+import adsManager from "@/lib/ads-manager";
+import { AdsProvider } from "@/components/AdPlacement";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -19,25 +21,12 @@ import { LOCALE_COOKIE, normalizeLocale, translate } from "@/lib/i18n";
 import { getAdminQueueCounts } from "@/lib/admin-queue";
 import { SITE_ORIGIN } from "@/lib/site-config";
 
-const ADSENSE_CLIENT = "ca-pub-5101856964689063";
-// Monetag zones for ajira.daraja.co.tz (site 3521615). Only AdSense-compatible
-// formats are used: In-Page Push and Vignette. Never add Onclick/Popunder or
-// MultiTag here — AdSense does not allow pop-unders on the same site.
-// AdSense was declined twice (October and November 2026), so Monetag is the
-// active ad network (D-036). Switch it on or off in /admin/settings
-// ("Monetag ads"); the NEXT_PUBLIC_MONETAG_ENABLED === "true" environment value
-// is only the default. Keep it off during any future AdSense review.
-// The monetag meta tag stays for site verification. public/sw.js is inert:
-// no third-party service worker may run on this origin (3 Dec 2026). No ad or
-// analytics script loads on sensitive pages (lib/sensitive-pages.js).
-function monetagZones() {
-  return monetagEnabled()
-    ? {
-        inPagePush: process.env.NEXT_PUBLIC_MONETAG_IN_PAGE_PUSH_ZONE || "11974650",
-        vignette: process.env.NEXT_PUBLIC_MONETAG_VIGNETTE_ZONE || "11974652",
-      }
-    : {};
-}
+const { normalizeConfig, publicAdsPlan } = adsManager;
+
+// Ads come only from the Ads page (/admin/ads, Advertising Manager): no ad
+// network, zone or script address is written here. No ad or analytics script
+// loads on sensitive pages (lib/sensitive-pages.js). public/sw.js is inert: no
+// third-party service worker may run on this origin (3 Dec 2026).
 
 // Two families, loaded once (D-025): Inter for text, Plus Jakarta Sans for
 // headings. Pages use the --font-daraja / --font-display tokens, never a font name.
@@ -95,11 +84,11 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const adsenseClient =
-    process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT || ADSENSE_CLIENT;
   const analyticsId =
     process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID || "G-89Q157X930";
   await loadSiteSettings();
+  const adsConfig = normalizeConfig(adsManagerConfig());
+  const adsPlan = publicAdsPlan(adsConfig);
   const showEmployerCta = employerPortalEnabled();
   const showCandidateProfile = candidateCareerEnabled();
   const session = await auth();
@@ -116,8 +105,10 @@ export default async function RootLayout({ children }) {
   return (
     <html lang={locale} style={rootFontStyle} suppressHydrationWarning>
       <head>
-        <meta name="google-adsense-account" content={ADSENSE_CLIENT} />
-        <meta name="monetag" content="24ec21c9a26eaee13c92a0b60e24c6c8" />
+        {adsConfig.verification.adsenseAccount ? (
+          <meta name="google-adsense-account" content={adsConfig.verification.adsenseAccount} />
+        ) : null}
+        {adsConfig.verification.monetag ? <meta name="monetag" content={adsConfig.verification.monetag} /> : null}
         {/* Applies a saved Light/Dark choice before paint (D-039). */}
         <script
           dangerouslySetInnerHTML={{
@@ -128,6 +119,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <LanguageProvider locale={locale}>
+        <AdsProvider plan={adsPlan}>
         <a className="skip-link" href="#main-content">
           {translate(locale, "Skip to main content")}
         </a>
@@ -146,11 +138,8 @@ export default async function RootLayout({ children }) {
           <TrafficTracker />
         </Suspense>
         <WebVitals analyticsId={analyticsId} />
-        <PrivacyControls
-          analyticsId={analyticsId}
-          adsenseClient={adsenseClient}
-          monetagZones={monetagZones()}
-        />
+        <PrivacyControls analyticsId={analyticsId} adsPlan={adsPlan} />
+        </AdsProvider>
         </LanguageProvider>
       </body>
     </html>

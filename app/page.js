@@ -6,6 +6,7 @@ import { getClosingSoonJobs, getHomeStats, getLatestJobs } from "@/lib/home-stat
 import { getCategoryList } from "@/lib/public-jobs";
 import { WHATSAPP_CHANNEL_URL } from "@/lib/site-config";
 import JobCard from "@/components/ui/JobCard";
+import AdPlacement from "@/components/AdPlacement";
 import { getServerT } from "@/lib/i18n-server";
 import CategoryIcon, { categoryTone } from "@/components/CategoryIcon";
 
@@ -658,6 +659,8 @@ export default async function Home() {
               )}
             </aside>
           </div>
+
+          <AdPlacement name="home-after-jobs" />
 
           <section className="categories" aria-labelledby="category-title">
             <div className="section">

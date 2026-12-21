@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import AdSenseSlot from "@/components/AdSenseSlot";
+import AdPlacement from "@/components/AdPlacement";
 import JobAlerts from "@/components/JobAlerts";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
@@ -978,10 +978,7 @@ export default function JobsPageClient({
                 </nav>
               )}
 
-              <AdSenseSlot
-                slot={process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_JOB_LIST_SLOT}
-                label="Sponsored job-listing advertisement"
-              />
+              <AdPlacement name="jobs-list-bottom" />
 
               <JobAlerts />
             </section>

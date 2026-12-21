@@ -47,8 +47,8 @@ function AnalyticsPageViews({ measurementId }) {
 }
 
 // Ads come from the Ads page (adsPlan, built by lib/ads-manager.js): only
-// switched-on ads, only public values. Ads that place themselves (Google
-// Auto ads, In-Page Push, Vignette, Social Bar) load here; ads inside the page
+// switched-on ads, only public values. Ads that place themselves (In-Page
+// Push, Vignette, Social Bar) load here; ads inside the page
 // content load in components/AdPlacement.js.
 export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
   const t = useT();
@@ -57,11 +57,8 @@ export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
   const [isOpen, setIsOpen] = useState(false);
   const analyticsEnabled = isValidGoogleAnalyticsId(analyticsId);
   const pathname = usePathname();
-  // One AdSense loader serves every AdSense ad (Auto ads and display units).
-  const adsenseClient = adsPlan.find((unit) => unit.provider === "adsense")?.params.client || null;
-  const adsEnabled = Boolean(adsenseClient) && adsPlan.some((unit) => unit.provider === "adsense" && adInScope(unit, pathname));
-  // Other networks' self-placing formats, for this page.
-  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && unit.provider !== "adsense" && adInScope(unit, pathname));
+  // Self-placing ad formats for this page (Daraja does not run Google ads).
+  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && adInScope(unit, pathname));
   const servicesEnabled = analyticsEnabled || adsPlan.length > 0;
   // Unknown until the browser tells us the exact URL: load nothing until then.
   const [sensitive, setSensitive] = useState(true);
@@ -175,19 +172,7 @@ export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
         </>
       )}
 
-      {!sensitive && consent === "accepted" && adsEnabled && (
-        <Script
-          id="google-adsense"
-          async
-          strategy="afterInteractive"
-          crossOrigin="anonymous"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
-          onLoad={markLoaded}
-        />
-      )}
-
-      {/* Non-Google networks fund free posting and load for every visitor
-          (D-032); Google ads only after the visitor accepts (above). */}
+      {/* Ad networks fund free posting and load for every visitor (D-032). */}
       {!sensitive && hasLoadedConsent && pageScripts.map((unit) => (
         (!unit.consent || consent === "accepted") ? (
           <Script
@@ -208,7 +193,7 @@ export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
             <h2 id="privacy-title">{t("Privacy choices")}</h2>
             <p>
               <span className="privacy-more">{t("Ads keep Daraja free for job seekers and employers.")} </span>
-              {t("Accept to also allow analytics and Google ads.")}
+              {t("Accept to also allow analytics.")}
               <span className="privacy-more"> {t("Job search and applications work either way.")}</span>{" "}
               <Link href="/privacy">{t("Privacy policy")}</Link>.
             </p>

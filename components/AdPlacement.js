@@ -27,26 +27,6 @@ function readConsent() {
   }
 }
 
-function AdSenseUnit({ unit }) {
-  const fixed = unit.params.size !== "responsive" ? unit.params.size.split("x").map(Number) : null;
-  useEffect(() => {
-    try {
-      (window.adsbygoogle = window.adsbygoogle || []).push({});
-    } catch (error) {
-      console.error("AdSense ad could not start", error);
-    }
-  }, []);
-  return (
-    <ins
-      className="adsbygoogle"
-      style={fixed ? { display: "inline-block", width: `${fixed[0]}px`, height: `${fixed[1]}px` } : { display: "block" }}
-      data-ad-client={unit.params.client}
-      data-ad-slot={unit.params.slot}
-      {...(fixed ? {} : { "data-ad-format": "auto", "data-full-width-responsive": "true" })}
-    />
-  );
-}
-
 // A network's in-content ad runs in its own sandboxed frame on Daraja's
 // address (app/ads/frame/[id]): without same-origin access it cannot read
 // this page, its cookies or the visitor's details.
@@ -105,7 +85,6 @@ export default function AdPlacement({ name }) {
       {shown.map((unit) => (
         <aside key={unit.id} className="ad-placement" aria-label="Advertisement">
           <span className="ad-label" aria-hidden="true">Advertisements</span>
-          {unit.format === "adsense-display" ? <AdSenseUnit unit={unit} /> : null}
           {unit.mode === "frame" ? <FramedUnit unit={unit} /> : null}
           {unit.format === "direct-image" ? <ImageUnit unit={unit} /> : null}
         </aside>

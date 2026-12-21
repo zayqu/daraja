@@ -6,7 +6,8 @@
 // SmartRecruiters), the posting is read from that platform's own public API,
 // through the shared URL-safety guard, with the platform reader's own mapping
 // (the same checks as a catalogue platform source: open, in Tanzania, on the
-// employer's site). Nothing else a board supplies is followed.
+// employer's site). Nothing else a board supplies is followed. Readers:
+// Workday, Greenhouse, SmartRecruiters, Oracle (slice 2), Workable (slice 3).
 //
 // Outcomes:
 // - verified: the employer's advert is open and is the same role. The lead
@@ -28,6 +29,7 @@ const workday = require("../sources/platforms/workday");
 const greenhouse = require("../sources/platforms/greenhouse");
 const smartrecruiters = require("../sources/platforms/smartrecruiters");
 const oracle = require("../sources/platforms/oracle");
+const workable = require("../sources/platforms/workable");
 const { getJobPostingJson, pageIsClosed } = require("../sources/verified-agency");
 const { aggregatorHostsFromCatalog, isIndependentEvidenceUrl } = require("../../lib/listing-expiry");
 const { getSourceCatalog } = require("./source-settings");
@@ -72,6 +74,8 @@ function postingTarget(link) {
   }
   const oraclePosting = oracle.detectOraclePosting(url.toString());
   if (oraclePosting) return { adapter: "oracle", url: oracle.postingApiUrl(oraclePosting), settings: oraclePosting };
+  const workablePosting = workable.detectWorkablePosting(url.toString());
+  if (workablePosting) return { adapter: "workable", url: workable.postingApiUrl(workablePosting), settings: workablePosting };
   return null;
 }
 
@@ -90,6 +94,59 @@ function websiteTarget(link) {
   if (url.protocol !== "https:" || !isIndependentEvidenceUrl(url.toString(), aggregatorHosts)) return null;
   if (urlSafety.hostMatches(url.hostname.toLowerCase().replace(/^www\./, ""), urlSafety.RECRUITMENT_PLATFORM_HOSTS)) return null;
   return url.toString();
+}
+
+// Recruitment platforms whose adverts carry no structured data, but whose
+// page says plainly when an advert was removed (Phase 3.5 slice 3). Such a
+// page can only close a lead, never verify one. Only the identifying
+// parameters are kept when the page is requested.
+const CLOSED_ONLY_PAGES = [
+  {
+    // SAP SuccessFactors career pages (6 Fursa leads in 75 days, 21 Dec 2026).
+    host: /^career\d{0,2}\.successfactors\.(?:eu|com)$/,
+    paths: { "/career": "career_job_req_id", "/sfcareer/jobreqcareer": "jobId" },
+    closed: /this job cannot be viewed at the moment[\s\S]{0,200}deleted or is no longer available/i,
+  },
+];
+
+function closedOnlyTarget(link) {
+  let url;
+  try {
+    url = new URL(String(link || ""));
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.port) return null;
+  const host = url.hostname.toLowerCase();
+  const entry = CLOSED_ONLY_PAGES.find((candidate) => candidate.host.test(host));
+  const idParam = entry?.paths[url.pathname];
+  const id = idParam && url.searchParams.get(idParam);
+  const company = url.searchParams.get("company");
+  if (!/^\d{1,12}$/.test(id || "") || !/^[A-Za-z0-9_-]{2,60}$/.test(company || "")) return null;
+  const clean = new URL(`https://${host}${url.pathname}`);
+  if (url.pathname === "/career") clean.searchParams.set("career_ns", "job_listing");
+  clean.searchParams.set("company", company);
+  clean.searchParams.set(idParam, id);
+  return { url: clean.toString(), closed: entry.closed };
+}
+
+async function checkClosedOnly(target, { fetchFn, budget }) {
+  if (budget.remaining <= 0) return { status: "unreadable", reason: "budget" };
+  budget.remaining -= 1;
+  try {
+    const response = await urlSafety.safeFetch(target.url, {
+      fetchFn,
+      httpsOnly: true,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": SCRAPER_USER_AGENT },
+    });
+    if (!response.ok) return { status: "unreadable" };
+    const html = String(await response.text()).slice(0, 1_500_000);
+    // An open advert still needs a person: the page has no structured facts.
+    return target.closed.test(cheerio.load(html).text()) ? { status: "closed" } : { status: "unsupported", reason: "no structured advert" };
+  } catch {
+    return { status: "unreadable" };
+  }
 }
 
 // The advert's structured job posting (schema.org JobPosting, as JSON-LD or
@@ -168,6 +225,7 @@ function sameRole(a, b) {
 
 function mapFor(target, data, lead) {
   if (target.adapter === "oracle") return oracle.mapPosting(data, target.settings, { defaultCompanyName: lead.company });
+  if (target.adapter === "workable") return workable.mapPosting(data, target.settings, { defaultCompanyName: lead.company });
   if (target.adapter === "workday") return workday.mapPosting(data, { ...target.settings, defaultCompanyName: lead.company });
   if (target.adapter === "greenhouse") return greenhouse.mapPosting(data, { ...target.settings, defaultCompanyName: lead.company });
   return smartrecruiters.mapPosting(data, { country: "tz", defaultCompanyName: lead.company, sourceIdPrefix: "lead" });
@@ -182,6 +240,7 @@ function saysClosed(target, data) {
   if (target.adapter === "smartrecruiters") return data?.active === false;
   // Oracle answers an unposted requisition with no items.
   if (target.adapter === "oracle") return Array.isArray(data?.items) && data.items.length === 0;
+  if (target.adapter === "workable") return workable.saysClosed(data);
   return false;
 }
 
@@ -230,6 +289,8 @@ async function verifyAtWebsite(lead, page, { fetchFn, budget }) {
 async function verifyLead(lead, { fetchFn, budget }) {
   const target = postingTarget(lead.applicationUrl);
   if (!target) {
+    const closedOnly = closedOnlyTarget(lead.applicationUrl);
+    if (closedOnly) return checkClosedOnly(closedOnly, { fetchFn, budget });
     const page = websiteTarget(lead.applicationUrl);
     return page ? verifyAtWebsite(lead, page, { fetchFn, budget }) : { status: "unsupported" };
   }
@@ -288,4 +349,4 @@ async function verifyLeadsAtEmployers(leads, { fetchFn, budget = { remaining: DE
   return summary;
 }
 
-module.exports = { CLOSED_NOTE, closingTime, postingTarget, sameRole, structuredPosting, verifyLeadsAtEmployers, websiteTarget };
+module.exports = { CLOSED_NOTE, closedOnlyTarget, closingTime, postingTarget, sameRole, structuredPosting, verifyLeadsAtEmployers, websiteTarget };

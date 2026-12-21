@@ -8,10 +8,9 @@ import {
   CONSENT_EVENT,
   CONSENT_STORAGE_KEY,
   PRIVACY_SETTINGS_EVENT,
-  isValidAdSenseClient,
   isValidGoogleAnalyticsId,
-  isValidMonetagZone,
 } from "@/lib/google-services";
+import { adInScope } from "@/components/AdPlacement";
 import { COOKIE_DOMAIN } from "@/lib/site-config";
 import { isSensitivePage, THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
 import { useT } from "@/components/LanguageProvider";
@@ -47,18 +46,23 @@ function AnalyticsPageViews({ measurementId }) {
   return null;
 }
 
-export default function PrivacyControls({ analyticsId, adsenseClient, monetagZones = {} }) {
+// Ads come from the Ads page (adsPlan, built by lib/ads-manager.js): only
+// switched-on ads, only public values. Ads that place themselves (Google
+// Auto ads, In-Page Push, Vignette, Social Bar) load here; ads inside the page
+// content load in components/AdPlacement.js.
+export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
   const t = useT();
   const [consent, setConsent] = useState(null);
   const [hasLoadedConsent, setHasLoadedConsent] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const analyticsEnabled = isValidGoogleAnalyticsId(analyticsId);
-  const adsEnabled = isValidAdSenseClient(adsenseClient);
-  const inPagePushZone = isValidMonetagZone(monetagZones.inPagePush) ? monetagZones.inPagePush : null;
-  const vignetteZone = isValidMonetagZone(monetagZones.vignette) ? monetagZones.vignette : null;
-  const monetagEnabled = Boolean(inPagePushZone || vignetteZone);
-  const servicesEnabled = analyticsEnabled || adsEnabled || monetagEnabled;
   const pathname = usePathname();
+  // One AdSense loader serves every AdSense ad (Auto ads and display units).
+  const adsenseClient = adsPlan.find((unit) => unit.provider === "adsense")?.params.client || null;
+  const adsEnabled = Boolean(adsenseClient) && adsPlan.some((unit) => unit.provider === "adsense" && adInScope(unit, pathname));
+  // Other networks' self-placing formats, for this page.
+  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && unit.provider !== "adsense" && adInScope(unit, pathname));
+  const servicesEnabled = analyticsEnabled || adsPlan.length > 0;
   // Unknown until the browser tells us the exact URL: load nothing until then.
   const [sensitive, setSensitive] = useState(true);
   const markLoaded = () => {
@@ -182,26 +186,21 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         />
       )}
 
-      {/* Monetag funds free vacancy posting, so it loads for every visitor (D-032). */}
-      {!sensitive && hasLoadedConsent && inPagePushZone && (
-        <Script
-          id="monetag-in-page-push"
-          strategy="afterInteractive"
-          data-zone={inPagePushZone}
-          src="https://nap5k.com/tag.min.js"
-          onLoad={markLoaded}
-        />
-      )}
-
-      {!sensitive && hasLoadedConsent && vignetteZone && (
-        <Script
-          id="monetag-vignette"
-          strategy="afterInteractive"
-          data-zone={vignetteZone}
-          src="https://n6wxm.com/vignette.min.js"
-          onLoad={markLoaded}
-        />
-      )}
+      {/* Non-Google networks fund free posting and load for every visitor
+          (D-032); Google ads only after the visitor accepts (above). */}
+      {!sensitive && hasLoadedConsent && pageScripts.map((unit) => (
+        (!unit.consent || consent === "accepted") ? (
+          <Script
+            key={unit.id}
+            id={`ad-${unit.id}`}
+            strategy="afterInteractive"
+            src={unit.params.src}
+            data-zone={unit.params.zone || undefined}
+            data-cfasync="false"
+            onLoad={markLoaded}
+          />
+        ) : null
+      ))}
 
       {hasLoadedConsent && (consent === null || isOpen) && (
         <section className="privacy-banner" aria-labelledby="privacy-title">

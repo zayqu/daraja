@@ -29,6 +29,10 @@ test("each supported network's code is read into known values only", () => {
   assert.ok(!Object.keys(ads.FORMATS).some((key) => key.startsWith("adsense")));
   assert.deepEqual(ads.parseAdCode(CODES.monetagPush), { format: "monetag-in-page-push", params: { zone: "11974650", host: "nap5k.com", src: "https://nap5k.com/tag.min.js" } });
   assert.equal(ads.parseAdCode(CODES.monetagVignette).format, "monetag-vignette");
+  // Monetag's JavaScript-style tag (as the Monetag dashboard shows it, Dec 2026).
+  const jsVignette = "<script>(function(s){s.dataset.zone='11974652',s.src='https://n6wxm.com/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>";
+  assert.deepEqual(ads.parseAdCode(jsVignette), { format: "monetag-vignette", params: { zone: "11974652", host: "n6wxm.com", src: "https://n6wxm.com/vignette.min.js" } });
+  assert.equal(ads.parseAdCode(jsVignette.replace("vignette.min.js", "tag.min.js")).format, "monetag-in-page-push");
   assert.deepEqual(ads.parseAdCode(CODES.adsterraBanner).params, { key: KEY, width: 300, height: 250, host: "www.highperformanceformat.com", src: `https://www.highperformanceformat.com/${KEY}/invoke.js` });
   assert.equal(ads.parseAdCode(CODES.adsterraNative).format, "adsterra-native");
   // A Social Bar code looks like a Popunder: the administrator must say which.

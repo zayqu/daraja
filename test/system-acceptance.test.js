@@ -837,6 +837,64 @@ test("an employer page proves a lead only with a matching structured advert; clo
   for (const title of ["Welder", "Storekeeper", "Loader", "Cleaner"]) assert.ok(view(title).includes("needsReview"), `${title} waits for a person`);
 });
 
+// ---- Phase 3.5 slice 3: Workable postings ----
+function workablePosting(overrides = {}) {
+  // Shape of a live apply.workable.com v2 answer (21 Dec 2026), trimmed.
+  return { id: 1, shortcode: "4F3940A097", title: "Nutrition Program Officer", state: "published", type: "full", location: { city: "Dodoma", country: "Tanzania", countryCode: "TZ", region: "Dodoma" }, locations: [], description: "<p>Plan and monitor community nutrition programmes with district health teams, train facilitators and report results to the country office every month.</p>", requirements: "<ul><li>Degree in nutrition or public health</li></ul>", benefits: "", ...overrides };
+}
+
+test("leads naming Workable postings are read from Workable's public API; removed or foreign postings are not verified", async () => {
+  const { postingTarget: target } = require("../scraper/lib/lead-verification");
+  assert.equal(target("https://apply.workable.com/nutritionintl/j/4F3940A097").url, "https://apply.workable.com/api/v2/accounts/nutritionintl/jobs/4F3940A097");
+  assert.equal(target("https://apply.workable.com/nutritionintl/j/4F3940A097/apply/").url, "https://apply.workable.com/api/v2/accounts/nutritionintl/jobs/4F3940A097");
+  for (const link of ["http://apply.workable.com/a/j/4F3940A097", "https://apply.workable.com/a", "https://evil.example.com/apply.workable.com/a/j/4F3940A097", "https://apply.workable.com/a/j/../../x"]) {
+    assert.equal(target(link), null, link);
+  }
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("program-officer-job-vacancy-at-nutrition-international", "Nutrition Program Officer", "Nutrition International", "Dodoma, Tanzania", "https://apply.workable.com/nutritionintl/j/4F3940A097"),
+    fursa.item("coordinator-job-vacancy-at-nutrition-international", "Area Coordinator", "Nutrition International", "Kano", "https://apply.workable.com/nutritionintl/j/5A1B2C3D4E"),
+    fursa.item("officer-job-vacancy-at-other", "Finance Officer", "Other Org", "Arusha, Tanzania", "https://apply.workable.com/otherorg/j/6A1B2C3D4E"),
+  ];
+  const { fetchFn } = platformAnswers({
+    "/accounts/nutritionintl/jobs/4F3940A097": workablePosting(),
+    "/accounts/nutritionintl/jobs/5A1B2C3D4E": workablePosting({ shortcode: "5A1B2C3D4E", title: "Area Coordinator", location: { city: "Kano", country: "Nigeria", countryCode: "NG" } }),
+  });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual({ verified: check.verified, mismatch: check.mismatch, closed: check.closed }, { verified: 1, mismatch: 1, closed: 1 });
+  const verified = prisma.rows.find((row) => row.title === "Nutrition Program Officer");
+  assert.equal(verified.applicationUrl, "https://apply.workable.com/nutritionintl/j/4F3940A097/");
+  assert.equal(verified.deadline, null, "Workable states no closing date; none is invented");
+  assert.equal(verified.company, "Nutrition International");
+  assert.ok(whereIs(verified).includes("needsReview"), "a person still confirms");
+  assert.ok(whereIs(prisma.rows.find((row) => row.title === "Area Coordinator")).includes("needsReview"), "not in Tanzania: left for a person");
+  assert.deepEqual(whereIs(prisma.rows.find((row) => row.title === "Finance Officer")), ["archived"], "removed posting (404)");
+});
+
+test("a removed SuccessFactors advert closes its lead; an open one still waits for a person", async () => {
+  const { closedOnlyTarget } = require("../scraper/lib/lead-verification");
+  assert.equal(closedOnlyTarget("https://career5.successfactors.eu/career?career_ns=job_listing&company=commercialP&navBarLevel=JOB_SEARCH&rcm_site_locale=en_GB&career_job_req_id=4732&_s.crb=abc").url,
+    "https://career5.successfactors.eu/career?career_ns=job_listing&company=commercialP&career_job_req_id=4732", "only the identifying parameters are kept");
+  for (const link of ["http://career5.successfactors.eu/career?company=a1&career_job_req_id=1", "https://career5.successfactors.eu/career?company=a1", "https://evil.example.com/career?company=a1&career_job_req_id=1", "https://career5.successfactors.eu/other?company=a1&career_job_req_id=1"]) {
+    assert.equal(closedOnlyTarget(link), null, link);
+  }
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("sales-officer-job-vacancy-at-commercial", "Sales Officer", "Commercial Plc", "Dar es Salaam, Tanzania", "https://career5.successfactors.eu/career?career_ns=job_listing&company=commercialP&career_job_req_id=4732"),
+    fursa.item("accountant-job-vacancy-at-commercial", "Accountant", "Commercial Plc", "Dar es Salaam, Tanzania", "https://career5.successfactors.eu/career?career_ns=job_listing&company=commercialP&career_job_req_id=4800"),
+  ];
+  const { fetchFn } = platformAnswers({
+    "career_job_req_id=4732": "<html><body><p>This job cannot be viewed at the moment. It has either been deleted or is no longer available for application.</p></body></html>",
+    "career_job_req_id=4800": "<html><body><h1>Accountant</h1><p>Prepare monthly accounts.</p></body></html>",
+  });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual({ verified: check.verified, closed: check.closed, unsupported: check.unsupported }, { verified: 0, closed: 1, unsupported: 1 });
+  assert.deepEqual(whereIs(prisma.rows.find((row) => row.title === "Sales Officer")), ["archived"]);
+  assert.ok(whereIs(prisma.rows.find((row) => row.title === "Accountant")).includes("needsReview"), "never verified from an unstructured page");
+});
+
 test("structured adverts are read from JSON-LD or microdata, and only independent https pages are candidates", () => {
   assert.equal(structuredPosting(DANGOTE_PAGE()).validThrough, "Wed Mar 31 21:00:00 UTC 2099");
   assert.equal(structuredPosting("<html><body><h1>Welder</h1></body></html>"), null);

@@ -137,7 +137,7 @@ export function AddAdForm({ formats, placements, pageScopes }) {
         <>
           <label className={styles.field}>
             <span>Paste the ad code from your ad network</span>
-            <textarea className={styles.textarea} rows={7} value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} placeholder={'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-…"></script>'} />
+            <textarea className={styles.textarea} rows={7} value={code} onChange={(event) => setCode(event.target.value)} spellCheck={false} placeholder={'<script src="https://…/tag.min.js" data-zone="1234567" async></script>'} />
             <span className={styles.help}>Daraja reads only the IDs and the script address from it and builds the ad itself. The pasted code is never stored or run.</span>
           </label>
           {needsFormat.length ? <p className={styles.help}>Choose the type above, then check again.</p> : null}
@@ -184,7 +184,7 @@ export function AddAdForm({ formats, placements, pageScopes }) {
                 </select>
               </label>
             ) : null}
-            {detected && detected.format.startsWith("adsense") === false ? (
+            {detected ? (
               <label className={styles.field}>
                 <span>Other addresses this ad needs (optional)</span>
                 <input className={styles.input} value={form.extraHosts} onChange={update("extraHosts")} placeholder="cdn.network.com, ads.network.com" />
@@ -211,11 +211,6 @@ export function VerificationForm({ verification }) {
     <div className={styles.settingForm}>
       <div className={styles.formGrid}>
         <label className={styles.field}>
-          <span>Google AdSense account (ca-pub-…)</span>
-          <input className={styles.input} value={values.adsenseAccount} onChange={(event) => setValues({ ...values, adsenseAccount: event.target.value })} />
-          <span className={styles.help}>Adds the google-adsense-account tag so Google can confirm the site.</span>
-        </label>
-        <label className={styles.field}>
           <span>Monetag site verification code</span>
           <input className={styles.input} value={values.monetag} onChange={(event) => setValues({ ...values, monetag: event.target.value })} />
           <span className={styles.help}>Only the code from Monetag&apos;s meta tag (content=&quot;…&quot;). Leave empty when not using Monetag.</span>
@@ -239,7 +234,7 @@ export function AdsTxtForm({ lines }) {
       <label className={styles.field}>
         <span>Lines for /ads.txt (one per line)</span>
         <textarea className={styles.textarea} rows={5} value={value} onChange={(event) => setValue(event.target.value)} spellCheck={false} />
-        <span className={styles.help}>Your ad networks give you these lines, e.g. google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0.</span>
+        <span className={styles.help}>Your ad networks give you these lines, e.g. example-network.com, 12345, DIRECT.</span>
       </label>
       <div className={styles.formActions}>
         <button type="button" className={styles.button} disabled={busy} onClick={async () => setSaved((await run({ action: "adsTxt", adsTxt: value })).ok)}>Save ads.txt</button>

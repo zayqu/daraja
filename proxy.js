@@ -35,7 +35,11 @@ export async function proxy(request) {
   const { pathname, search } = request.nextUrl;
   const sensitive = isSensitivePage(pathname, search);
   const plan = sensitive ? [] : await currentPlan();
-  const response = NextResponse.next();
+  // Tells the root layout which page this is, so it can write the
+  // self-placing ad tags into the HTML (ad networks check the page source).
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-daraja-path", `${pathname}${search}`);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", contentSecurityPolicy(plan, { sensitive }));
   return response;
 }

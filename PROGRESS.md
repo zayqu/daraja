@@ -2,6 +2,11 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: #302 released; ad tags written into the page HTML (in review)
+
+- #302 (sponsored links) merged as `e660fe4` and deployed: live `e660fe4`; crontab unchanged (both MZH lines); `sw.js` 0; `runtime.previous` kept; monitor ok; public pages 200.
+- Owner report: Monetag shows "Installation error" for the added zones. Checked live: the Vignette (zone 12539800) is switched on, allowed by the page's security policy and loads in a normal browser (in the owner's own browser an ad blocker stops it: `ERR_BLOCKED_BY_CLIENT`). Cause: Daraja added self-placing ad scripts with JavaScript after the page loaded, so the HTML that Monetag's installation check reads had no tag. Fix (branch `ads/server-tags`): `proxy.js` passes the page path to the root layout, which writes each switched-on self-placing ad as a plain `<script async src data-zone data-cfasync="false">` in `<head>` on public pages only (never sensitive pages, job-page scope respected); `PrivacyControls` loads only the ones not already in the HTML (after client navigation) and still reloads before a sensitive page. `adInScope` moved to `lib/ad-scope.js` (small, shared by server and browser).
+
 ## 21 December 2026: #301 released; sponsored links (in review)
 
 - #301 (simpler Ads page plus Monetag JavaScript-style tags) merged as `f34f5c3` (owner-approved; checks green on head `be08551`) and deployed: live `f34f5c3`; crontab unchanged (both MZH lines); `sw.js` 0; `runtime.previous` kept; monitor ok; public pages 200; `/admin/ads` 307 when signed out.

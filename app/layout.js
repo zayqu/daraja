@@ -14,7 +14,9 @@ import {
 } from "@/lib/features";
 import adsManager from "@/lib/ads-manager";
 import { AdsProvider } from "@/components/AdPlacement";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { isSensitivePage } from "@/lib/sensitive-pages";
+import { adInScope } from "@/lib/ad-scope";
 import { auth } from "@/auth";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { LOCALE_COOKIE, normalizeLocale, translate } from "@/lib/i18n";
@@ -101,11 +103,22 @@ export default async function RootLayout({ children }) {
     "--font-jakarta": jakarta.style.fontFamily,
   };
   const locale = normalizeLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+  // Self-placing ads (In-Page Push, Vignette, Social Bar) go into the HTML
+  // itself, as the networks instruct and as their installation check expects.
+  // The path comes from proxy.js; without it, or on sensitive pages, none.
+  const requestPath = (await headers()).get("x-daraja-path") || "";
+  const [pagePath, pageQuery = ""] = requestPath.split("?");
+  const headAds = pagePath && !isSensitivePage(pagePath, pageQuery ? `?${pageQuery}` : "")
+    ? adsPlan.filter((unit) => unit.mode === "page" && !unit.consent && adInScope(unit, pagePath))
+    : [];
 
   return (
     <html lang={locale} style={rootFontStyle} suppressHydrationWarning>
       <head>
         {adsConfig.verification.monetag ? <meta name="monetag" content={adsConfig.verification.monetag} /> : null}
+        {headAds.map((unit) => (
+          <script key={unit.id} async src={unit.params.src} data-zone={unit.params.zone || undefined} data-cfasync="false" data-daraja-ad={unit.id} />
+        ))}
         {/* Applies a saved Light/Dark choice before paint (D-039). */}
         <script
           dangerouslySetInnerHTML={{

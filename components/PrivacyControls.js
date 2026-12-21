@@ -58,13 +58,24 @@ export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
   const analyticsEnabled = isValidGoogleAnalyticsId(analyticsId);
   const pathname = usePathname();
   // Self-placing ad formats for this page (Daraja does not run Google ads).
-  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && adInScope(unit, pathname));
+  // Ads the server already wrote into this page's HTML (app/layout.js) are
+  // not loaded twice; the rest (for example after moving to a job page) load
+  // here.
+  const [inHtml, setInHtml] = useState(null);
+  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && adInScope(unit, pathname) && inHtml && !inHtml.includes(unit.id));
   const servicesEnabled = analyticsEnabled || adsPlan.length > 0;
   // Unknown until the browser tells us the exact URL: load nothing until then.
   const [sensitive, setSensitive] = useState(true);
   const markLoaded = () => {
     window[THIRD_PARTY_FLAG] = true;
   };
+
+  useEffect(() => {
+    const ids = [...document.querySelectorAll("script[data-daraja-ad]")].map((node) => node.dataset.darajaAd);
+    if (ids.length) window[THIRD_PARTY_FLAG] = true;
+    const timer = window.setTimeout(() => setInHtml(ids), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Remove the old third-party push worker from browsers that installed it.
   useEffect(() => {

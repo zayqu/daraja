@@ -105,9 +105,6 @@ export default async function RootLayout({ children }) {
   return (
     <html lang={locale} style={rootFontStyle} suppressHydrationWarning>
       <head>
-        {adsConfig.verification.adsenseAccount ? (
-          <meta name="google-adsense-account" content={adsConfig.verification.adsenseAccount} />
-        ) : null}
         {adsConfig.verification.monetag ? <meta name="monetag" content={adsConfig.verification.monetag} /> : null}
         {/* Applies a saved Light/Dark choice before paint (D-039). */}
         <script

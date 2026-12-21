@@ -69,6 +69,16 @@ test("an ad can only be placed where its format works, with validated values", (
   // Tampered values are rejected even if they skip the code check.
   assert.ok(ads.validateUnit({ format: push.format, placement: "site", params: { ...push.params, src: "https://evil.example.com/x.js" } }).error);
   assert.ok(ads.validateUnit({ format: "adsense-display", placement: "jobs-list-bottom", params: { client: "ca-pub-1", slot: "1234567" } }).error);
+  // Sponsored links: https, marked Sponsored, never worded as jobs.
+  const link = ads.validateUnit({ format: "sponsored-link", placement: "jobs-list-bottom", params: { link: "https://uplcm.com/4/12539851", label: "See today's offers" } });
+  assert.deepEqual(link.unit.params, { link: "https://uplcm.com/4/12539851", label: "See today's offers" });
+  assert.equal(ads.publicAdsPlan({ enabled: true, units: [{ ...link.unit, enabled: true }] })[0].mode, "html");
+  assert.match(ads.validateUnit({ format: "sponsored-link", placement: "jobs-list-bottom", params: { link: "https://uplcm.com/4/1", label: "Free jobs" } }).error, /cannot be worded as jobs/);
+  assert.ok(ads.validateUnit({ format: "sponsored-link", placement: "jobs-list-bottom", params: { link: "javascript:alert(1)", label: "Offers" } }).error);
+  assert.ok(ads.validateUnit({ format: "sponsored-link", placement: "site", params: { link: "https://uplcm.com/4/1", label: "Offers" } }).error, "never floating");
+  const slot = read("components", "AdPlacement.js");
+  assert.match(slot, /unit\.format === "sponsored-link" \? "Sponsored"/);
+  assert.match(slot, /className="ad-link" href=\{unit\.params\.link\} target="_blank" rel="sponsored noopener noreferrer"/);
   // Image ads: https image and link, and a description.
   assert.ok(ads.validateUnit({ format: "direct-image", placement: "home-after-jobs", params: { image: "http://x.co.tz/a.png", link: "https://x.co.tz", alt: "Offer" } }).error);
   assert.ok(ads.validateUnit({ format: "direct-image", placement: "home-after-jobs", params: { image: "https://x.co.tz/a.png", link: "javascript:alert(1)", alt: "Offer" } }).error);

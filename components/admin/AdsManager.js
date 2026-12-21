@@ -110,7 +110,7 @@ function PlacementDrawing({ placement }) {
   );
 }
 
-const EMPTY_FORM = { name: "", placement: "", pages: "all", extraHosts: "", image: "", link: "", alt: "", advertiser: "" };
+const EMPTY_FORM = { name: "", placement: "", pages: "all", extraHosts: "", image: "", link: "", alt: "", advertiser: "", label: "" };
 
 // Add an ad in three steps. Daraja reads the pasted code in the background;
 // the administrator only sees plain words.
@@ -123,7 +123,8 @@ export function AddAdForm({ formats, placements, networks }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saved, setSaved] = useState("");
   const isImage = kind === "image";
-  const formatKey = isImage ? "direct-image" : detected?.format;
+  const isLink = kind === "link";
+  const formatKey = isImage ? "direct-image" : isLink ? "sponsored-link" : detected?.format;
   const format = formatKey ? formats[formatKey] : null;
   const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
 
@@ -161,12 +162,15 @@ export function AddAdForm({ formats, placements, networks }) {
     setAskSocialBar(false);
     setError("");
     setSaved("");
-    setForm({ ...EMPTY_FORM, placement: next === "image" ? formats["direct-image"].placements[0] : "" });
+    const fixed = { image: "direct-image", link: "sponsored-link" }[next];
+    setForm({ ...EMPTY_FORM, placement: fixed ? formats[fixed].placements[0] : "" });
   }
 
   async function save() {
-    const name = form.name.trim() || `${networks[format.provider]}: ${placements[form.placement].label}`;
-    const unit = isImage
+    const name = form.name.trim() || `${isLink ? "Sponsored link" : networks[format.provider]}: ${placements[form.placement].label}`;
+    const unit = isLink
+      ? { name, format: "sponsored-link", placement: form.placement, params: { link: form.link, label: form.label } }
+      : isImage
       ? { name, format: "direct-image", placement: form.placement, params: { image: form.image, link: form.link, alt: form.alt, advertiser: form.advertiser } }
       : { name, format: detected.format, placement: form.placement, pages: form.pages, params: detected.params, extraHosts: form.extraHosts };
     const { ok } = await run({ action: "save", unit });
@@ -187,6 +191,10 @@ export function AddAdForm({ formats, placements, networks }) {
           <button type="button" className={ads.choice} aria-pressed={kind === "code"} onClick={() => choose("code")}>
             <strong>Code from an ad network</strong>
             <span>Monetag or Adsterra gave you a piece of code.</span>
+          </button>
+          <button type="button" className={ads.choice} aria-pressed={kind === "link"} onClick={() => choose("link")}>
+            <strong>A sponsored link</strong>
+            <span>A link from your ad network (for example a Monetag Direct Link), shown as &quot;Sponsored&quot;.</span>
           </button>
           <button type="button" className={ads.choice} aria-pressed={kind === "image"} onClick={() => choose("image")}>
             <strong>My own picture ad</strong>
@@ -226,6 +234,16 @@ export function AddAdForm({ formats, placements, networks }) {
             <label className={styles.field}><span>Where the ad opens</span><input className={styles.input} value={form.link} onChange={update("link")} placeholder="https://advertiser.co.tz" /></label>
             <label className={styles.field}><span>What the picture shows</span><input className={styles.input} value={form.alt} onChange={update("alt")} placeholder="Student account offer" /><span className={styles.help}>Read aloud for people who cannot see it.</span></label>
             <label className={styles.field}><span>Advertiser (optional)</span><input className={styles.input} value={form.advertiser} onChange={update("advertiser")} /></label>
+          </div>
+        </section>
+      ) : null}
+
+      {isLink ? (
+        <section className={ads.step}>
+          <h3><span className={ads.stepNumber}>2</span>Your sponsored link</h3>
+          <div className={styles.formGrid}>
+            <label className={styles.field}><span>Link address</span><input className={styles.input} value={form.link} onChange={update("link")} placeholder="https://…" /></label>
+            <label className={styles.field}><span>Words visitors see</span><input className={styles.input} value={form.label} onChange={update("label")} placeholder="See today's offers" /><span className={styles.help}>Shown with a &quot;Sponsored&quot; label and opens in a new tab. It cannot be worded as jobs, so job seekers are never misled.</span></label>
           </div>
         </section>
       ) : null}

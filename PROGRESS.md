@@ -2,6 +2,11 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: #301 released; sponsored links (in review)
+
+- #301 (simpler Ads page plus Monetag JavaScript-style tags) merged as `f34f5c3` (owner-approved; checks green on head `be08551`) and deployed: live `f34f5c3`; crontab unchanged (both MZH lines); `sw.js` 0; `runtime.previous` kept; monitor ok; public pages 200; `/admin/ads` 307 when signed out.
+- Owner asked to link a Monetag Direct Link as "free jobs"; advised against (it opens rotating ad offers, which would mislead job seekers). Owner chose a clearly marked sponsored link instead: new Ads page option "A sponsored link" (format `sponsored-link`): https link plus visitor-facing words, shown in the in-page spots with a "Sponsored" label, new tab, `rel="sponsored"`; wording about jobs or vacancies is refused (D-048).
+
 ## 21 December 2026: Advertising Manager released (#300); simpler Ads page (in review)
 
 - #300 merged as `6d5e408` (owner-approved; checks green on head `1789ef4`; AdSense removed first at the owner's request) and deployed with the canonical command: live `6d5e408`; crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; monitor ok; `/`, `/jobs`, `/sitemap.xml`, `/ads.txt` 200; `/admin/ads` redirects signed-out visitors (307); no ad tags on `/jobs` and no ad hosts in its CSP; `/ads.txt` empty. The first deploy run kept `7648c04` because the production build was not yet published; the rerun deployed.

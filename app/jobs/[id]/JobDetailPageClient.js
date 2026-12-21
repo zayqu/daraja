@@ -1,6 +1,7 @@
 "use client";
 
 import { THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
+import AdPlacement from "@/components/AdPlacement";
 import { useState, useEffect, useCallback } from "react";
 import formatJobTitle from "@/lib/job-title.cjs";
 import Link from "next/link";
@@ -582,6 +583,7 @@ export default function JobDetailPageClient({ initialJob, showEmployerCta, apply
               );
             })()}
           </article>
+          <AdPlacement name="job-page-bottom" />
 
         </main>
       )}

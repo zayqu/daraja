@@ -130,15 +130,17 @@ select {
   }
 }
 
-.adsense-placement {
-  min-height: 280px;
-  margin: 1.5rem 0;
+/* Ads from the Ads page (components/AdPlacement.js). Space is reserved only
+   while an ad is placed, so pages without ads do not shift. */
+.ad-placement {
+  margin: 1.5rem auto;
+  max-width: 100%;
   overflow: hidden;
   text-align: center;
   contain: layout paint;
 }
 
-.adsense-label {
+.ad-label {
   display: block;
   margin-bottom: 0.35rem;
   color: var(--color-text-muted);
@@ -147,10 +149,17 @@ select {
   text-transform: uppercase;
 }
 
-@media (max-width: 640px) {
-  .adsense-placement {
-    min-height: 250px;
-  }
+.ad-placement iframe,
+.ad-placement img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 0;
+}
+
+.ad-placement img {
+  height: auto;
+  border-radius: 12px;
 }
 
 /*

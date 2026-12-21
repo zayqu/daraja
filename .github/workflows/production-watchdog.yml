@@ -108,11 +108,3 @@ jobs:
           set -euo pipefail
           curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$MAIN_ORIGIN/ads.txt" | grep -Fq "google.com, $ADSENSE_PUBLISHER, DIRECT" \
             || { echo "::error::daraja.co.tz/ads.txt is missing the AdSense publisher line."; exit 1; }
-
-      # career-guides is rendered from the database, so it shares the 3-hour slot.
-      - name: AdSense meta tag stays on Ajira (every 3 hours)
-        if: steps.due.outputs.database == 'true'
-        run: |
-          set -euo pipefail
-          curl -fsS --retry 3 --retry-delay 10 --max-time 30 "$AJIRA_ORIGIN/career-guides" | grep -Fq 'name="google-adsense-account"' \
-            || { echo "::error::Ajira no longer serves the google-adsense-account meta tag."; exit 1; }

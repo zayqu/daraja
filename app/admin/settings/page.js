@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader, Panel } from "@/components/dashboard/DashboardUi";
 import SettingField from "@/components/admin/SettingField";
 import { requireAdminPage } from "@/lib/admin-guard";
@@ -11,7 +12,6 @@ export const dynamic = "force-dynamic";
 
 const GROUPS = [
   { title: "Features", keys: ["feature.employerPortal", "feature.candidateCareer"] },
-  { title: "Advertising", keys: ["ads.monetag"] },
   { title: "Candidate extras (Apply with Daraja CV)", keys: ["candidate.paidExtras", "candidate.tailorPrice", "candidate.coverLetterPrice"] },
   { title: "Paid job promotion", keys: ["promo.price", "promo.days", "promo.whatsapp", "promo.lipaNamba", "promo.lipaName"] },
   { title: "WhatsApp Channel audience", keys: ["channel.followers"] },
@@ -36,6 +36,11 @@ export default async function AdminSettingsPage() {
         title="Settings"
         description="Switch site features on and off and set review rules. Changes apply within a minute. Passwords and API keys stay on the server and are never shown here."
       />
+      <Panel title="Advertising">
+        <p style={{ margin: 0 }}>
+          Ad networks, ad codes and where ads appear are managed on the <Link href="/admin/ads">Ads page</Link>.
+        </p>
+      </Panel>
       {GROUPS.map((group) => (
         <Panel key={group.title} title={group.title}>
           {group.note ? <p style={{ marginTop: 0 }}>{group.note}</p> : null}

@@ -10,9 +10,8 @@ test("global response headers enforce the browser security baseline", async () =
     entries[0].headers.map(({ key, value }) => [key, value])
   );
 
-  assert.equal(entries[0].source, "/(.*)");
-  assert.match(headers["Content-Security-Policy"], /frame-ancestors 'none'/);
-  assert.match(headers["Content-Security-Policy"], /object-src 'none'/);
+  // Every page except Daraja's own isolated ad frames.
+  assert.equal(entries[0].source, "/((?!ads/frame/).*)");
   assert.equal(headers["X-Content-Type-Options"], "nosniff");
   assert.equal(headers["X-Frame-Options"], "DENY");
   assert.equal(headers["Referrer-Policy"], "strict-origin-when-cross-origin");
@@ -21,6 +20,15 @@ test("global response headers enforce the browser security baseline", async () =
     "camera=(), microphone=(), geolocation=(), payment=()"
   );
   assert.match(headers["Strict-Transport-Security"], /max-age=31536000/);
+  // The Content Security Policy is set per request by proxy.js from the ads
+  // switched on (lib/ads-manager.js); with no ads it allows no ad network.
+  const { contentSecurityPolicy } = (await import("../lib/ads-manager.js")).default;
+  const csp = contentSecurityPolicy([]);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /object-src 'none'/);
+  assert.doesNotMatch(csp, /googlesyndication|nap5k|n6wxm|3nbf4/);
+  const proxy = await readFile(path.join(__dirname, "..", "proxy.js"), "utf8");
+  assert.match(proxy, /response\.headers\.set\("Content-Security-Policy", contentSecurityPolicy\(plan, \{ sensitive \}\)\)/);
 });
 
 test("robots rules protect private endpoints and publish the sitemap", async () => {
@@ -145,32 +153,25 @@ test("company information pages use the accessible shared content layout", async
   }
 });
 
-test("AdSense publisher authorization is available at the standard path", async () => {
-  const adsText = await readFile(
-    path.join(__dirname, "..", "public", "ads.txt"),
-    "utf8"
-  );
-
-  assert.equal(
-    adsText.trim(),
-    "google.com, pub-5101856964689063, DIRECT, f08c47fec0942fa0"
-  );
+test("ads.txt is served at the standard path from the Ads page", async () => {
+  // Served by app/ads.txt/route.js from the Ads page; this is the default.
+  const { normalizeConfig } = (await import("../lib/ads-manager.js")).default;
+  assert.deepEqual(normalizeConfig(undefined).adsTxt, [], "no AdSense line: Daraja does not run AdSense (D-048)");
+  const route = await readFile(path.join(__dirname, "..", "app", "ads.txt", "route.js"), "utf8");
+  assert.match(route, /adsTxt\.join\("\\n"\)/);
 });
 
 test("advertising remains consent-gated and isolated from application actions", async () => {
-  const slot = await readFile(
-    path.join(__dirname, "..", "components", "AdSenseSlot.js"),
-    "utf8"
-  );
-  const jobs = await readFile(
-    path.join(__dirname, "..", "app", "jobs", "JobsPageClient.js"),
-    "utf8"
-  );
+  const slot = await readFile(path.join(__dirname, "..", "components", "AdPlacement.js"), "utf8");
+  const jobs = await readFile(path.join(__dirname, "..", "app", "jobs", "JobsPageClient.js"), "utf8");
+  const detail = await readFile(path.join(__dirname, "..", "app", "jobs", "[id]", "JobDetailPageClient.js"), "utf8");
 
-  assert.match(slot, /consent !== "accepted"/);
-  assert.match(slot, /isValidAdSenseSlot/);
-  assert.match(slot, /className="adsense-placement"/);
-  assert.match(jobs, /Sponsored job-listing advertisement/);
+  assert.match(slot, /!unit\.consent \|\| state\.consent === "accepted"/);
+  assert.match(slot, /isSensitivePage\(window\.location\.pathname, window\.location\.search\)/);
+  assert.match(slot, /className="ad-placement"/);
+  assert.match(jobs, /<AdPlacement name="jobs-list-bottom" \/>/);
+  // The job-page ad sits after the article (description and apply box), never inside it.
+  assert.match(detail, /<\/article>\s*<AdPlacement name="job-page-bottom" \/>/);
   assert.doesNotMatch(slot, /Apply/);
 });
 

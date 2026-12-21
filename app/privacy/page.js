@@ -33,17 +33,16 @@ export default function PrivacyPage() {
       <h2>Cookies and advertising</h2>
       <p>
         Daraja may use cookies or similar technologies for security, analytics and
-        advertising. If Google advertising is enabled, Google and its partners may
-        use cookies to show and measure ads in accordance with Google&apos;s policies.
-        Daraja is free to use, so when ads from Monetag are switched on they are
-        shown to every visitor; Monetag and its partners may use cookies to show and measure those ads.
-        Google analytics and Google advertising do not load until a visitor
-        accepts them. Separately, Daraja keeps anonymous first-party aggregate traffic
+        advertising. Daraja does not run Google advertising. Daraja is free to use, so when ads from other advertising networks (such as
+        Monetag or Adsterra) are switched on they are shown to every visitor; those
+        networks and their partners may use cookies to show and measure their ads.
+        Ads never load on sign-in, account, CV, employer, posting or application pages.
+        Google analytics does not load until a visitor accepts it. Separately, Daraja keeps anonymous first-party aggregate traffic
         numbers for service operations: total visits, new visits, returning visits
         and page views. Short-lived session and first-party seen-before markers are
         used to separate those totals; Daraja does not store a visitor ID, name,
         fingerprint or IP address in the traffic-counter database. Visitors can
-        decline Google analytics and Google advertising without losing access to job
+        decline Google analytics without losing access to job
         search or application links, and can reopen their privacy choices at any
         time.
       </p>

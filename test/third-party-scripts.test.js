@@ -18,14 +18,23 @@ test("No third-party script on sign-in, account, CV, admin, employer, posting or
 
 test("Every ad and analytics script is gated by the sensitive-page check", () => {
   const privacy = read("components/PrivacyControls.js");
-  for (const src of ["googletagmanager.com/gtag", "googlesyndication.com/pagead", "nap5k.com/tag.min.js", "n6wxm.com/vignette.min.js"]) {
+  for (const src of ["googletagmanager.com/gtag", "src={unit.params.src}"]) {
     assert.ok(privacy.includes(src), src);
   }
-  assert.equal((privacy.match(/\{!sensitive && /g) || []).length, 4);
-  assert.equal((privacy.match(/onLoad=\{markLoaded\}/g) || []).length, 4);
+  // Analytics and the Ads page's self-placing network ads (no AdSense, D-048).
+  assert.doesNotMatch(privacy, /googlesyndication|adsbygoogle/);
+  assert.equal((privacy.match(/\{!sensitive && /g) || []).length, 2);
+  assert.equal((privacy.match(/onLoad=\{markLoaded\}/g) || []).length, 2);
+  // In-content ads check the page themselves; network ads run sandboxed
+  // without same-origin access.
+  const placement = read("components/AdPlacement.js");
+  assert.match(placement, /state\.sensitive\) return null/);
+  assert.match(placement, /sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);
+  assert.doesNotMatch(placement, /allow-same-origin/);
   assert.match(privacy, /useState\(true\)/, "nothing loads until the page is known");
   assert.match(privacy, /if \(isSensitive && window\[THIRD_PARTY_FLAG\]\) \{\s*window\.location\.reload\(\);/);
   assert.doesNotMatch(read("app/layout.js"), /googlesyndication|nap5k|n6wxm/);
+  assert.match(read("proxy.js"), /const plan = sensitive \? \[\] : await currentPlan\(\);/);
   assert.match(read("app/jobs/[id]/JobDetailPageClient.js"), /window\.location\.assign\(`\$\{window\.location\.origin\}\$\{window\.location\.pathname\}\?apply=1`\)/);
 });
 

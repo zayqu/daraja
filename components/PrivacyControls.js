@@ -8,10 +8,9 @@ import {
   CONSENT_EVENT,
   CONSENT_STORAGE_KEY,
   PRIVACY_SETTINGS_EVENT,
-  isValidAdSenseClient,
   isValidGoogleAnalyticsId,
-  isValidMonetagZone,
 } from "@/lib/google-services";
+import { adInScope } from "@/components/AdPlacement";
 import { COOKIE_DOMAIN } from "@/lib/site-config";
 import { isSensitivePage, THIRD_PARTY_FLAG } from "@/lib/sensitive-pages";
 import { useT } from "@/components/LanguageProvider";
@@ -47,18 +46,20 @@ function AnalyticsPageViews({ measurementId }) {
   return null;
 }
 
-export default function PrivacyControls({ analyticsId, adsenseClient, monetagZones = {} }) {
+// Ads come from the Ads page (adsPlan, built by lib/ads-manager.js): only
+// switched-on ads, only public values. Ads that place themselves (In-Page
+// Push, Vignette, Social Bar) load here; ads inside the page
+// content load in components/AdPlacement.js.
+export default function PrivacyControls({ analyticsId, adsPlan = [] }) {
   const t = useT();
   const [consent, setConsent] = useState(null);
   const [hasLoadedConsent, setHasLoadedConsent] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const analyticsEnabled = isValidGoogleAnalyticsId(analyticsId);
-  const adsEnabled = isValidAdSenseClient(adsenseClient);
-  const inPagePushZone = isValidMonetagZone(monetagZones.inPagePush) ? monetagZones.inPagePush : null;
-  const vignetteZone = isValidMonetagZone(monetagZones.vignette) ? monetagZones.vignette : null;
-  const monetagEnabled = Boolean(inPagePushZone || vignetteZone);
-  const servicesEnabled = analyticsEnabled || adsEnabled || monetagEnabled;
   const pathname = usePathname();
+  // Self-placing ad formats for this page (Daraja does not run Google ads).
+  const pageScripts = adsPlan.filter((unit) => unit.mode === "page" && adInScope(unit, pathname));
+  const servicesEnabled = analyticsEnabled || adsPlan.length > 0;
   // Unknown until the browser tells us the exact URL: load nothing until then.
   const [sensitive, setSensitive] = useState(true);
   const markLoaded = () => {
@@ -171,37 +172,20 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
         </>
       )}
 
-      {!sensitive && consent === "accepted" && adsEnabled && (
-        <Script
-          id="google-adsense"
-          async
-          strategy="afterInteractive"
-          crossOrigin="anonymous"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
-          onLoad={markLoaded}
-        />
-      )}
-
-      {/* Monetag funds free vacancy posting, so it loads for every visitor (D-032). */}
-      {!sensitive && hasLoadedConsent && inPagePushZone && (
-        <Script
-          id="monetag-in-page-push"
-          strategy="afterInteractive"
-          data-zone={inPagePushZone}
-          src="https://nap5k.com/tag.min.js"
-          onLoad={markLoaded}
-        />
-      )}
-
-      {!sensitive && hasLoadedConsent && vignetteZone && (
-        <Script
-          id="monetag-vignette"
-          strategy="afterInteractive"
-          data-zone={vignetteZone}
-          src="https://n6wxm.com/vignette.min.js"
-          onLoad={markLoaded}
-        />
-      )}
+      {/* Ad networks fund free posting and load for every visitor (D-032). */}
+      {!sensitive && hasLoadedConsent && pageScripts.map((unit) => (
+        (!unit.consent || consent === "accepted") ? (
+          <Script
+            key={unit.id}
+            id={`ad-${unit.id}`}
+            strategy="afterInteractive"
+            src={unit.params.src}
+            data-zone={unit.params.zone || undefined}
+            data-cfasync="false"
+            onLoad={markLoaded}
+          />
+        ) : null
+      ))}
 
       {hasLoadedConsent && (consent === null || isOpen) && (
         <section className="privacy-banner" aria-labelledby="privacy-title">
@@ -209,7 +193,7 @@ export default function PrivacyControls({ analyticsId, adsenseClient, monetagZon
             <h2 id="privacy-title">{t("Privacy choices")}</h2>
             <p>
               <span className="privacy-more">{t("Ads keep Daraja free for job seekers and employers.")} </span>
-              {t("Accept to also allow analytics and Google ads.")}
+              {t("Accept to also allow analytics.")}
               <span className="privacy-more"> {t("Job search and applications work either way.")}</span>{" "}
               <Link href="/privacy">{t("Privacy policy")}</Link>.
             </p>

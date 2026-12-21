@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { CONSENT_EVENT, CONSENT_STORAGE_KEY } from "@/lib/google-services";
 import { isSensitivePage } from "@/lib/sensitive-pages";
+import { adInScope } from "@/lib/ad-scope";
 
 // The ads switched on in /admin/ads (lib/ads-manager.js publicAdsPlan), shared
 // by the root layout with every public page.
@@ -14,10 +15,7 @@ export function AdsProvider({ plan = [], children }) {
 
 // Whether an ad runs on this page (its page choice: all public pages or job
 // pages only). Sensitive pages are excluded separately, always.
-export function adInScope(unit, pathname = "/") {
-  if (unit.pages !== "jobs") return true;
-  return pathname === "/jobs" || pathname.startsWith("/jobs/");
-}
+export { adInScope };
 
 function readConsent() {
   try {

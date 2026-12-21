@@ -1,6 +1,13 @@
 # Daraja Jobs production-readiness progress
 
-Last updated: 16 December 2026
+Last updated: 21 December 2026
+
+## 21 December 2026: #298 released; PR #299 closed; Advertising Manager replaces hardcoded Monetag (in review)
+
+- #298 (Phase 3.5 slice 2) merged at the verified head as `7648c04` (owner-approved; checks green) and deployed with the canonical command after the owner signed in to cPanel: live `7648c04`; crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; monitor ok; public pages 200. On-push run #1084: no failures; Fursa lead check: 9 checked, 7 verified at the employer's own advert, 1 closed (lead archived), 1 different role, 21 needing a person.
+- PR #299 (WhatsApp vacancy drafts in admin) closed unmerged at the owner's request; branch kept, nothing deployed.
+- Advertising Manager (Roadmap Batch C, D-048; branch `ads/advertising-manager`): hardcoded Monetag removed from `app/layout.js` (zone IDs, verification meta tag), `components/PrivacyControls.js` (script hosts), `next.config.mjs` (CSP domains) and `/admin/settings` ("Monetag ads"); the old AdSense-only slot and the static `public/ads.txt` are replaced. New `/admin/ads`: paste a network's code, Daraja reads only the known values (AdSense publisher/slot, Monetag zone and script address, Adsterra key/size/script address) and builds the tag; choose where it appears (whole site, home after the newest jobs, jobs list below the results, job page after the job details) and which pages for site-wide formats; per-ad and global switches; site verification codes; ads.txt lines (served by `app/ads.txt/route.js`). Formats researched from official instructions (AdSense help and policies; Monetag official plugin; Adsterra publisher help): pop-unders, on-click, push workers, redirects and interstitials are refused. The CSP is now set per request by `proxy.js` from the ads switched on (none while off; never on sensitive pages); in-content network ads run in sandboxed frames on Daraja's own address without same-origin access. Google ads still load only after consent; other networks for every visitor (D-032), as the privacy policy now states generically. Defaults keep the AdSense account meta tag and ads.txt line (watchdog checks), everything else off.
+- Tests: new `test/ads-manager.test.js` (every supported code shape, refusals including disguised pop-unders and tampered values, placements per format, the full off-to-on workflow and the resulting CSP, the isolated frame, verification and ads.txt shapes, admin-only API that never stores pasted code); existing ad, header and third-party tests updated to the new design. 691/691, ESLint clean. Not checked visually here (the production build needs Google Fonts, blocked in this workspace); the GitHub build compiles the pages and `proxy.js`.
 
 ## 16 December 2026: #295 and #297 released and verified; Phase 3.5 slice 2, Oracle postings and employer websites (in review)
 

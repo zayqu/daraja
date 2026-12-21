@@ -2,6 +2,13 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: Phase 3.5 slice 3, Workable and SuccessFactors leads (in review)
+
+- Monetag follow-up: the zones belong to the site "www.ajira.daraja.co.tz", verified in Monetag since 7 Oct 2026 (www redirects to Ajira; the Epic Vignette tag 12539800 is in the page). The "Not verified" entry "ajira.daraja.co.tz" was a duplicate the owner added that day; it can be deleted. Old zones 11974650/11974652 are not installed. A short site-check page for Monetag's checker was prepared and discarded as unnecessary. #304 (verification field accepts the whole meta tag) merged as `dcf9bf4`, not yet deployed.
+- Platforms behind Fursa leads, read-only (75 days): PeopleHum 9, careers-page.com 7, SuccessFactors 6, BrassRing 5, Cornerstone 5, Workable 3. Checked one live advert of each in a browser: careers-page.com adverts come from a recruitment agency (People Project Co.) "on behalf of its client" without naming the employer, so they stay with a person; PeopleHum's job API needs a session token issued to its own web app, so it is not read (no access workarounds); Cornerstone and BrassRing left for a later slice.
+- Slice 3 (branch `phase3/lead-verification-slice3`): Workable postings are read from Workable's public careers API (`scraper/sources/platforms/workable.js`; `apply.workable.com/<account>/j/<shortcode>`; open Tanzania postings only; Workable states no closing date, so none is set; a removed posting (404) or one no longer published closes the lead). SuccessFactors career pages (no structured data) can only close a lead: when the page says "This job cannot be viewed at the moment … deleted or is no longer available"; an open page still goes to a person. Only the identifying parameters are kept when the page is requested.
+- Tests (system acceptance): Workable link detection and refusals; verified, foreign and removed Workable leads; a removed SuccessFactors advert closes its lead and an open one waits for a person. 692/692, ESLint clean.
+
 ## 21 December 2026: #303 released; Monetag site verification (in review)
 
 - #303 merged as `6a70b25` and deployed: live `6a70b25`; checks passed (crontab unchanged, both MZH lines, `sw.js` 0, monitor ok, pages 200). The Vignette tag (zone 12539800) is now in the HTML of `/` and `/jobs`, none on `/auth/signin` or `/account`.

@@ -63,7 +63,8 @@ export async function PATCH(request) {
 
   const key = typeof body.key === "string" ? body.key : "";
   const definition = SITE_SETTINGS[key];
-  if (!definition || definition.type === "snapshot") return NextResponse.json({ error: "Unknown setting" }, { status: 400 });
+  // Snapshots are written by the sync; ads only through /api/admin/ads.
+  if (!definition || definition.type === "snapshot" || definition.type === "ads") return NextResponse.json({ error: "Unknown setting" }, { status: 400 });
 
   if (body.reset === true) {
     await prisma.$transaction([

@@ -1,19 +1,20 @@
-import { Badge, PageHeader, Panel } from "@/components/dashboard/DashboardUi";
-import { AddAdForm, AdRowActions, AdsMasterSwitch, AdsTxtForm, VerificationForm } from "@/components/admin/AdsManager";
+import { PageHeader, Panel } from "@/components/dashboard/DashboardUi";
+import { AdCard, AddAdForm, AdsMasterSwitch, AdsTxtForm, VerificationForm } from "@/components/admin/AdsManager";
+import ads from "@/components/admin/ads.module.css";
 import styles from "@/components/dashboard/dashboard.module.css";
 import { requireAdminPage } from "@/lib/admin-guard";
 import adsManager from "@/lib/ads-manager";
 import prisma from "@/lib/prisma";
 
-const { FORMATS, PAGE_SCOPES, PLACEMENTS, PROVIDERS, normalizeConfig } = adsManager;
+const { FORMATS, PLACEMENTS, PROVIDERS, normalizeConfig } = adsManager;
 
 export const dynamic = "force-dynamic";
 
-// How each network's ads are placed, from their official instructions.
+// How each network's ads work, in plain words (official instructions).
 const GUIDE = [
-  ["Monetag", "In-Page Push and Vignette: a script with a data-zone number; the ad places itself, so choose \"Whole site\". On-click (pop-under), push notifications and MultiTag are not allowed on Daraja."],
-  ["Adsterra", "Banner: an atOptions block with a key and size, then an invoke.js script. Native Banner: an invoke.js script and a <div id=\"container-…\">. Both show inside an isolated box where you place them. Social Bar: one script that places itself (choose \"Whole site\"). Popunders are not allowed."],
-  ["Direct advertisers and Daraja promotions", "An image with a link: no script at all. Good for local businesses that pay you directly."],
+  ["Monetag", "Use the floating ads (In-Page Push, Vignette). Pop-unders, on-click ads, push notifications and MultiTag are not allowed on Daraja."],
+  ["Adsterra", "Use Banner, Native Banner or Social Bar. Popunders are not allowed."],
+  ["Picture ads", "No code needed: a picture and a link, for businesses that pay you directly."],
 ];
 
 export default async function AdminAdsPage() {
@@ -21,69 +22,61 @@ export default async function AdminAdsPage() {
   const row = await prisma.siteSetting.findUnique({ where: { key: "ads.manager" } });
   const config = normalizeConfig(row?.value);
   const liveCount = config.units.filter((unit) => unit.enabled).length;
-  const formats = Object.fromEntries(Object.entries(FORMATS).map(([key, entry]) => [key, { label: entry.label, placements: entry.placements }]));
+  const formats = Object.fromEntries(Object.entries(FORMATS).map(([key, entry]) => [key, { provider: entry.provider, plain: entry.plain, placements: entry.placements }]));
   const placements = Object.fromEntries(Object.entries(PLACEMENTS).map(([key, entry]) => [key, { label: entry.label, help: entry.help }]));
+  const networks = Object.fromEntries(Object.entries(PROVIDERS).map(([key, entry]) => [key, key === "direct" ? "Picture ad" : entry.label]));
+  const where = (unit) => (unit.placement === "site" ? `${PLACEMENTS.site.label}${unit.pages === "jobs" ? ", job pages only" : ""}` : PLACEMENTS[unit.placement].label);
 
   return (
     <>
-      <PageHeader
-        title="Ads"
-        description="Add ad codes from Monetag, Adsterra or a direct advertiser (Daraja does not run Google AdSense), choose where each ad appears, and switch ads on or off. Changes apply within a minute."
-      />
+      <PageHeader title="Ads" description="Add an ad, choose where it shows, switch it on. Changes show on the site within a minute." />
 
-      <Panel title="Ads on the site">
-        <AdsMasterSwitch enabled={config.enabled} liveCount={liveCount} />
+      <Panel>
+        <AdsMasterSwitch enabled={config.enabled} liveCount={liveCount} total={config.units.length} />
       </Panel>
 
-      <Panel title={`Your ads (${config.units.length})`} flush>
+      <Panel title={`Your ads (${config.units.length})`}>
         {config.units.length ? (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr><th>Ad</th><th>Where it appears</th><th>Status</th><th aria-label="Actions" /></tr>
-              </thead>
-              <tbody>
-                {config.units.map((unit) => (
-                  <tr key={unit.id}>
-                    <td data-label="Ad">
-                      <span className={styles.primaryCell}>{unit.name}</span>
-                      <span className={styles.subtle}>{FORMATS[unit.format].label}{unit.params.host ? ` · ${unit.params.host}` : ""}{unit.params.zone ? ` · zone ${unit.params.zone}` : ""}{unit.params.slot ? ` · slot ${unit.params.slot}` : ""}</span>
-                    </td>
-                    <td data-label="Where it appears">
-                      {PLACEMENTS[unit.placement].label}
-                      {unit.placement === "site" ? <span className={styles.subtle}>{PAGE_SCOPES[unit.pages]}</span> : null}
-                    </td>
-                    <td data-label="Status">
-                      {unit.enabled && config.enabled ? <Badge tone="green">Showing</Badge> : unit.enabled ? <Badge tone="amber">On (all ads are off)</Badge> : <Badge tone="gray">Off</Badge>}
-                      {PROVIDERS[unit.provider].consent ? <span className={styles.subtle}>After privacy consent</span> : null}
-                    </td>
-                    <td><AdRowActions unit={{ id: unit.id, name: unit.name, enabled: unit.enabled }} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className={ads.cards}>
+            {config.units.map((unit) => (
+              <AdCard
+                key={unit.id}
+                unit={{ id: unit.id, name: unit.name, enabled: unit.enabled }}
+                description={`${networks[unit.provider]}: ${FORMATS[unit.format].plain}`}
+                where={where(unit)}
+                siteOn={config.enabled}
+              />
+            ))}
           </div>
         ) : (
-          <p className={styles.empty}>No ads yet. Add one below; it stays off until you switch it on.</p>
+          <p className={ads.empty}>No ads yet. Add one below; it stays switched off until you turn it on.</p>
         )}
       </Panel>
 
       <Panel title="Add an ad">
-        <AddAdForm formats={formats} placements={placements} pageScopes={PAGE_SCOPES} />
+        <AddAdForm formats={formats} placements={placements} networks={networks} />
       </Panel>
 
-      <Panel title="How each network's ads are placed">
-        <ul className={styles.detailList}>
-          {GUIDE.map(([name, text]) => <li key={name}><strong>{name}.</strong> {text}</li>)}
-        </ul>
-      </Panel>
-
-      <Panel title="Site verification">
-        <VerificationForm verification={config.verification} />
-      </Panel>
-
-      <Panel title="ads.txt">
-        <AdsTxtForm lines={config.adsTxt} />
+      <Panel>
+        <details className={ads.advanced}>
+          <summary>Advanced: only if your ad network asks</summary>
+          <div className={ads.advancedBody}>
+            <section>
+              <h3>Which ads are allowed</h3>
+              <ul className={styles.detailList}>
+                {GUIDE.map(([name, text]) => <li key={name}><strong>{name}.</strong> {text}</li>)}
+              </ul>
+            </section>
+            <section>
+              <h3>Confirm your site with Monetag</h3>
+              <VerificationForm verification={config.verification} />
+            </section>
+            <section>
+              <h3>ads.txt</h3>
+              <AdsTxtForm lines={config.adsTxt} />
+            </section>
+          </div>
+        </details>
       </Panel>
     </>
   );

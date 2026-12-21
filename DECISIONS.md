@@ -860,6 +860,13 @@ tag and the CSP domain list in code); their format rules stay.
   "Sponsored", in the in-page spots, opening in a new tab with
   rel="sponsored". It is never automatic, never floating and may not be worded
   as jobs or vacancies, so job seekers are not misled.
+- Rotating ad addresses (21 December 2026): Monetag's floating ads load the
+  ad and count the view from addresses they rotate (live: n6wxm.com called
+  ldrws.com and my.rtmark.net, both blocked by the page policy, so no ad ever
+  showed and Monetag reported "Installation error"). While a Monetag or
+  Adsterra floating ad is switched on, public pages allow any https address
+  for scripts, connections and frames; sensitive pages and pages while ads
+  are off stay closed to every ad network.
 - An Adsterra Social Bar and Popunder share the same code shape; the
   administrator must confirm the format, and Popunders are not allowed.
 

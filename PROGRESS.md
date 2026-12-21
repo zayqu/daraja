@@ -2,6 +2,11 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: Monetag ads blocked by the page policy (fix in review)
+
+- Monetag follow-up: the zones belong to "www.ajira.daraja.co.tz", verified in Monetag since 7 Oct 2026 (www redirects to Ajira). The "Not verified" entry "ajira.daraja.co.tz" was a duplicate added that day. #304 merged as `dcf9bf4` (not yet deployed).
+- Owner: Monetag still "not working". Checked live in a browser on `/jobs`: `n6wxm.com/vignette.min.js` loads (200), then calls `ldrws.com/401/12539800` (the ad request that also counts the view) and `my.rtmark.net/gid.js`; both "blocked (csp)" because the page policy allowed only n6wxm.com. So no ad showed and Monetag never saw the tag working. Fix (branch `ads/csp-network-hosts`, D-048): while a Monetag or Adsterra floating ad is on, public pages allow any https address for scripts, connections and frames; sensitive pages and ads-off pages unchanged. 690/690, ESLint clean.
+
 ## 21 December 2026: #303 released; Monetag site verification (in review)
 
 - #303 merged as `6a70b25` and deployed: live `6a70b25`; checks passed (crontab unchanged, both MZH lines, `sw.js` 0, monitor ok, pages 200). The Vignette tag (zone 12539800) is now in the HTML of `/` and `/jobs`, none on `/auth/signin` or `/account`.

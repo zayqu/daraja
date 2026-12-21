@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 
 // How each network's ads are placed, from their official instructions.
 const GUIDE = [
-  ["Google AdSense", "Auto ads: one script; Google chooses where ads go (set it up in your AdSense account). Display ad unit: the same script plus an <ins class=\"adsbygoogle\"> block with your ca-pub- ID and a slot number; it shows where you place it. Google ads load only after a visitor accepts the privacy banner. No pop-ups, no ads that slide in, label only as \"Advertisements\"."],
   ["Monetag", "In-Page Push and Vignette: a script with a data-zone number; the ad places itself, so choose \"Whole site\". On-click (pop-under), push notifications and MultiTag are not allowed on Daraja."],
   ["Adsterra", "Banner: an atOptions block with a key and size, then an invoke.js script. Native Banner: an invoke.js script and a <div id=\"container-…\">. Both show inside an isolated box where you place them. Social Bar: one script that places itself (choose \"Whole site\"). Popunders are not allowed."],
   ["Direct advertisers and Daraja promotions", "An image with a link: no script at all. Good for local businesses that pay you directly."],
@@ -29,7 +28,7 @@ export default async function AdminAdsPage() {
     <>
       <PageHeader
         title="Ads"
-        description="Add ad codes from Google AdSense, Monetag, Adsterra or a direct advertiser, choose where each ad appears, and switch ads on or off. Changes apply within a minute."
+        description="Add ad codes from Monetag, Adsterra or a direct advertiser (Daraja does not run Google AdSense), choose where each ad appears, and switch ads on or off. Changes apply within a minute."
       />
 
       <Panel title="Ads on the site">

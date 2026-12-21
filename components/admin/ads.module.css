@@ -1,0 +1,215 @@
+/* Ads page (D-048): plain, step-by-step controls. Tokens from globals.css. */
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.heroText strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.heroText p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+}
+
+.statusDot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  vertical-align: 0.05rem;
+}
+
+.statusDotOn {
+  background: var(--color-teal-deep);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+}
+
+.adCard {
+  display: grid;
+  gap: 0.6rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.adCard h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adMeta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.adFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.step h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.stepNumber {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-teal-deep);
+  color: #ffffff;
+  font-size: 0.78rem;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+}
+
+.choice {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--space-4);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice:hover {
+  border-color: var(--color-teal-deep);
+}
+
+.choice[aria-pressed="true"] {
+  border-color: var(--color-teal-deep);
+  box-shadow: 0 0 0 1px var(--color-teal-deep);
+}
+
+.choice strong {
+  font-size: 0.9rem;
+}
+
+.choice span {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+
+/* Small drawing of a page with the ad spot highlighted. */
+.mock {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  height: 4.5rem;
+  margin-bottom: 0.4rem;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface-muted);
+}
+
+.mockLine {
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.mockAd {
+  border-radius: 2px;
+  background: var(--color-teal-deep);
+}
+
+.mockFloat {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 38%;
+  height: 28%;
+  border-radius: 3px;
+  background: var(--color-teal-deep);
+}
+
+.found {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--color-teal-deep);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-size: 0.88rem;
+}
+
+.found strong {
+  display: block;
+}
+
+.question {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  font-size: 0.88rem;
+}
+
+.questionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.advanced > summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.advancedBody {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.advancedBody h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}

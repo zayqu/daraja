@@ -43,24 +43,23 @@ test("privacy consent does not leave a persistent floating control after a choic
   assert.match(source, /PRIVACY_SETTINGS_EVENT/);
 });
 
-test("Monetag uses only AdSense-compatible formats and loads for every visitor", async () => {
+test("no ad network is written in code: ads come only from the Ads page", async () => {
   const { readFile } = await import("node:fs/promises");
   const path = await import("node:path");
-  const { isValidMonetagZone } = await import("../lib/google-services.js");
-  const controls = await readFile(path.join(process.cwd(), "components", "PrivacyControls.js"), "utf8");
-  const layout = await readFile(path.join(process.cwd(), "app", "layout.js"), "utf8");
-
-  assert.equal(isValidMonetagZone("11974650"), true);
-  assert.equal(isValidMonetagZone("abc"), false);
-  assert.match(controls, /hasLoadedConsent && inPagePushZone/);
-  assert.match(controls, /hasLoadedConsent && vignetteZone/);
-  assert.match(controls, /consent === "accepted" && adsEnabled/);
-  // Pop-under formats conflict with AdSense policy and must not be loaded.
-  for (const source of [controls, layout]) {
+  const read = (...parts) => readFile(path.join(process.cwd(), ...parts), "utf8");
+  const controls = await read("components", "PrivacyControls.js");
+  const layout = await read("app", "layout.js");
+  const config = await read("next.config.mjs");
+  const features = await read("lib", "features.js");
+  for (const source of [controls, layout, config, features]) {
+    assert.doesNotMatch(source, /nap5k|n6wxm|3nbf4|11974650|11974652|24ec21c9a26eaee13c92a0b60e24c6c8|NEXT_PUBLIC_MONETAG/);
+    // Pop-under formats conflict with AdSense policy and must not be loaded.
     assert.doesNotMatch(source, /apu\.php|src=["'][^"']*(onclick|popunder)/i);
   }
-  assert.match(layout, /<meta name="monetag"/);
-  // Paused during AdSense review; only an explicit opt-in turns Monetag back on.
-  assert.match(layout, /monetagEnabled\(\)/);
-  assert.match(await readFile(path.join(process.cwd(), "lib", "features.js"), "utf8"), /NEXT_PUBLIC_MONETAG_ENABLED === "true"/);
+  // Non-Google networks load for every visitor (D-032); Google after consent.
+  assert.match(controls, /!sensitive && hasLoadedConsent && pageScripts\.map/);
+  assert.match(controls, /\(!unit\.consent \|\| consent === "accepted"\)/);
+  assert.match(controls, /consent === "accepted" && adsEnabled/);
+  assert.match(layout, /publicAdsPlan\(adsConfig\)/);
+  assert.match(layout, /adsConfig\.verification\.monetag \?/);
 });

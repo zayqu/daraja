@@ -80,7 +80,7 @@ test("guard never re-enables automatic deploys (SERVER_RULES Rule 1)", () => {
   assert.doesNotMatch(guard, /auto-deploy\.sh/);
 });
 
-test("production watchdog checks deploy freshness, uptime and AdSense files on a schedule", async () => {
+test("production watchdog checks deploy freshness, uptime and the main-site ads.txt on a schedule", async () => {
   const workflow = await readFile(
     new URL("../.github/workflows/production-watchdog.yml", import.meta.url),
     "utf8"
@@ -89,7 +89,7 @@ test("production watchdog checks deploy freshness, uptime and AdSense files on a
   assert.match(workflow, /api\/health\/release/);
   assert.match(workflow, /daraja-cpanel-build\.commit/);
   assert.match(workflow, /ads\.txt/);
-  assert.match(workflow, /google-adsense-account/);
+  assert.doesNotMatch(workflow, /google-adsense-account/, "Ajira does not run AdSense (D-048)");
   assert.match(workflow, /permissions:\n  contents: read/);
 });
 

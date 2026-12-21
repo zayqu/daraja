@@ -90,7 +90,7 @@ test("watchdog checks the app every 30 minutes without waking the database", () 
   assert.doesNotMatch(sites, /"\$AJIRA_ORIGIN\/"|career-guides/, "no database-backed page in the 30-minute check");
   // Database-backed checks only every 3 hours (Board, 10 Dec 2026).
   assert.match(watchdog, /SCHEDULE:-\}" == "37 \* \* \* \*" \]\] && \(\( 10#\$hour % 3 == 0 \)\)/);
-  for (const step of ["Database-backed pages respond (every 3 hours)", "AdSense meta tag stays on Ajira (every 3 hours)"]) {
+  for (const step of ["Database-backed pages respond (every 3 hours)"]) {
     const body = watchdog.split(`- name: ${step}`)[1].split("- name:")[0];
     assert.match(body, /if: steps\.due\.outputs\.database == 'true'/, step);
   }

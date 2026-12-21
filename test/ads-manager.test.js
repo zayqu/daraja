@@ -22,9 +22,11 @@ const CODES = {
 };
 
 test("each supported network's code is read into known values only", () => {
-  assert.deepEqual(ads.parseAdCode(CODES.adsenseAuto), { format: "adsense-auto", params: { client: "ca-pub-5101856964689063" } });
-  assert.deepEqual(ads.parseAdCode(CODES.adsenseUnit).params, { client: "ca-pub-5101856964689063", slot: "1234567890", size: "responsive" });
-  assert.equal(ads.parseAdCode(CODES.adsenseFixed).params.size, "728x90");
+  // Daraja does not run Google AdSense (owner decision, D-048).
+  for (const code of [CODES.adsenseAuto, CODES.adsenseUnit, CODES.adsenseFixed]) {
+    assert.match(ads.parseAdCode(code).error, /does not run Google AdSense/);
+  }
+  assert.ok(!Object.keys(ads.FORMATS).some((key) => key.startsWith("adsense")));
   assert.deepEqual(ads.parseAdCode(CODES.monetagPush), { format: "monetag-in-page-push", params: { zone: "11974650", host: "nap5k.com", src: "https://nap5k.com/tag.min.js" } });
   assert.equal(ads.parseAdCode(CODES.monetagVignette).format, "monetag-vignette");
   assert.deepEqual(ads.parseAdCode(CODES.adsterraBanner).params, { key: KEY, width: 300, height: 250, host: "www.highperformanceformat.com", src: `https://www.highperformanceformat.com/${KEY}/invoke.js` });
@@ -82,17 +84,18 @@ test("full workflow: nothing loads until the ad and the global switch are on; th
   };
   const push = add(CODES.monetagPush, "site");
   const banner = add(CODES.adsterraBanner, "jobs-list-bottom");
-  const adsense = add(CODES.adsenseUnit, "job-page-bottom");
+  const image = ads.validateUnit({ format: "direct-image", placement: "job-page-bottom", params: { image: "https://x.co.tz/a.png", link: "https://x.co.tz", alt: "Offer" } }).unit;
+  config = { ...config, units: [...config.units, image] };
   assert.deepEqual(ads.publicAdsPlan(config), [], "saved ads are off");
   config.units = config.units.map((unit) => ({ ...unit, enabled: true }));
   assert.deepEqual(ads.publicAdsPlan(config), [], "the global switch is still off");
   config.enabled = true;
   const plan = ads.publicAdsPlan(config);
-  assert.deepEqual(plan.map((unit) => unit.id), [push.id, banner.id, adsense.id]);
-  assert.deepEqual(plan.map((unit) => [unit.mode, unit.consent]), [["page", false], ["frame", false], ["page", true]]);
+  assert.deepEqual(plan.map((unit) => unit.id), [push.id, banner.id, image.id]);
+  assert.deepEqual(plan.map((unit) => [unit.mode, unit.consent]), [["page", false], ["frame", false], ["html", false]]);
   const csp = ads.contentSecurityPolicy(plan);
   assert.match(csp, /script-src [^;]*https:\/\/nap5k\.com/);
-  assert.match(csp, /script-src [^;]*https:\/\/\*\.googlesyndication\.com/);
+  assert.doesNotMatch(csp, /googlesyndication/);
   // The framed Adsterra banner runs on Daraja's own frame page, not this page.
   assert.doesNotMatch(csp, /highperformanceformat/);
   assert.match(csp, /frame-src 'self'/);
@@ -118,9 +121,9 @@ test("the isolated ad frame runs only its own network, with no access to Daraja'
 });
 
 test("site verification and ads.txt accept only their real shapes", () => {
-  assert.ok(ads.validateVerification({ adsenseAccount: "pub-123" }).error);
   assert.ok(ads.validateVerification({ monetag: '"><script>' }).error);
-  assert.deepEqual(ads.validateVerification({ adsenseAccount: "ca-pub-5101856964689063", monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" }).verification, { adsenseAccount: "ca-pub-5101856964689063", monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" });
+  assert.deepEqual(ads.validateVerification({ adsenseAccount: "ca-pub-5101856964689063", monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" }).verification, { monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" });
+  assert.deepEqual(ads.defaultAdsConfig().adsTxt, []);
   assert.deepEqual(ads.validateAdsTxt("google.com, pub-5101856964689063, DIRECT, f08c47fec0942fa0\n# comment\nadsterra.com, 12345, DIRECT").adsTxt.length, 3);
   assert.ok(ads.validateAdsTxt("<script>alert(1)</script>").error);
 });

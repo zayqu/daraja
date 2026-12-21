@@ -18,12 +18,13 @@ test("No third-party script on sign-in, account, CV, admin, employer, posting or
 
 test("Every ad and analytics script is gated by the sensitive-page check", () => {
   const privacy = read("components/PrivacyControls.js");
-  for (const src of ["googletagmanager.com/gtag", "googlesyndication.com/pagead", "src={unit.params.src}"]) {
+  for (const src of ["googletagmanager.com/gtag", "src={unit.params.src}"]) {
     assert.ok(privacy.includes(src), src);
   }
-  // Analytics, AdSense and the Ads page's self-placing network ads.
-  assert.equal((privacy.match(/\{!sensitive && /g) || []).length, 3);
-  assert.equal((privacy.match(/onLoad=\{markLoaded\}/g) || []).length, 3);
+  // Analytics and the Ads page's self-placing network ads (no AdSense, D-048).
+  assert.doesNotMatch(privacy, /googlesyndication|adsbygoogle/);
+  assert.equal((privacy.match(/\{!sensitive && /g) || []).length, 2);
+  assert.equal((privacy.match(/onLoad=\{markLoaded\}/g) || []).length, 2);
   // In-content ads check the page themselves; network ads run sandboxed
   // without same-origin access.
   const placement = read("components/AdPlacement.js");

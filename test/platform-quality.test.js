@@ -153,10 +153,10 @@ test("company information pages use the accessible shared content layout", async
   }
 });
 
-test("AdSense publisher authorization is available at the standard path", async () => {
+test("ads.txt is served at the standard path from the Ads page", async () => {
   // Served by app/ads.txt/route.js from the Ads page; this is the default.
   const { normalizeConfig } = (await import("../lib/ads-manager.js")).default;
-  assert.deepEqual(normalizeConfig(undefined).adsTxt, ["google.com, pub-5101856964689063, DIRECT, f08c47fec0942fa0"]);
+  assert.deepEqual(normalizeConfig(undefined).adsTxt, [], "no AdSense line: Daraja does not run AdSense (D-048)");
   const route = await readFile(path.join(__dirname, "..", "app", "ads.txt", "route.js"), "utf8");
   assert.match(route, /adsTxt\.join\("\\n"\)/);
 });

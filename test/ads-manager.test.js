@@ -109,12 +109,16 @@ test("full workflow: nothing loads until the ad and the global switch are on; th
   assert.deepEqual(plan.map((unit) => [unit.mode, unit.consent]), [["page", false], ["frame", false], ["html", false]]);
   const csp = ads.contentSecurityPolicy(plan);
   assert.match(csp, /script-src [^;]*https:\/\/nap5k\.com/);
+  // Monetag calls rotating addresses for the ad and its view count.
+  for (const directive of ["script-src", "connect-src", "frame-src"]) assert.match(csp, new RegExp(`${directive} [^;]* https:(?: |;|$)`), directive);
   assert.doesNotMatch(csp, /googlesyndication/);
   // The framed Adsterra banner runs on Daraja's own frame page, not this page.
   assert.doesNotMatch(csp, /highperformanceformat/);
   assert.match(csp, /frame-src 'self'/);
   // Sensitive pages allow no ad network at all.
   assert.doesNotMatch(ads.contentSecurityPolicy(plan, { sensitive: true }), /nap5k|googlesyndication/);
+  assert.doesNotMatch(ads.contentSecurityPolicy(plan, { sensitive: true }), /(?:script|connect|frame)-src [^;]* https:(?: |;|$)/, "sensitive pages: no open addresses");
+  assert.doesNotMatch(ads.contentSecurityPolicy([]), /(?:script|connect|frame)-src [^;]* https:(?: |;|$)/, "ads off: no open addresses");
   // Switching one ad off removes it.
   config.units = config.units.map((unit) => (unit.id === push.id ? { ...unit, enabled: false } : unit));
   assert.doesNotMatch(ads.contentSecurityPolicy(ads.publicAdsPlan(config)), /nap5k/);

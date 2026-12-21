@@ -830,13 +830,18 @@ tag and the CSP domain list in code); their format rules stay.
 
 - Every ad network, ad and placement is configured on `/admin/ads` and stored
   in the existing `SiteSetting` table (`ads.manager`); no migration. Nothing
-  about a network is written in code. Defaults: everything off; the existing
-  AdSense account meta tag and ads.txt line are kept so verification and the
-  production watchdog keep working.
+  about a network is written in code. Defaults: everything off, no
+  verification tags, empty ads.txt.
+- **Daraja Ajira does not run Google AdSense** (owner decision, 21 December
+  2026, because of the nature of the site). AdSense code pasted on the Ads page
+  is refused with a clear message; there is no AdSense format, loader, meta tag
+  or CSP host, and the watchdog no longer checks Ajira for the AdSense meta tag.
+  Google Analytics stays, and still loads only after privacy consent. The main
+  site (daraja.co.tz) is separate; its own ads.txt check is unchanged.
 - The administrator pastes a network's code. `lib/ads-manager.js` reads only
   known values from it (publisher ID, slot, zone, key, script address) and
   Daraja builds the tag itself; the pasted code is never stored or run.
-  Supported: Google AdSense (Auto ads, display units), Monetag (In-Page Push,
+  Supported: Monetag (In-Page Push,
   Vignette), Adsterra (Banner, Native Banner, Social Bar), image ads from
   direct advertisers or Daraja promotions. Refused: pop-unders, on-click,
   push-notification service workers, redirects, interstitials, unknown code.
@@ -848,10 +853,8 @@ tag and the CSP domain list in code); their format rules stay.
   are off it allows no ad network; on sensitive pages never.
 - In-content network ads (Adsterra Banner and Native Banner) run in a sandboxed
   iframe on Daraja's own address (`/ads/frame/<id>`) without same-origin access,
-  with a policy allowing only that ad's network. Google ads run in the page
-  (AdSense does not allow framing) and load only after privacy consent. Other
-  networks load for every visitor, as D-032 decided for Monetag; the privacy
-  policy says so.
+  with a policy allowing only that ad's network. Networks load for every
+  visitor, as D-032 decided for Monetag; the privacy policy says so.
 - An Adsterra Social Bar and Popunder share the same code shape; the
   administrator must confirm the format, and Popunders are not allowed.
 

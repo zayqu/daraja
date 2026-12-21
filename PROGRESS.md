@@ -2,6 +2,11 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: Advertising Manager released (#300); simpler Ads page (in review)
+
+- #300 merged as `6d5e408` (owner-approved; checks green on head `1789ef4`; AdSense removed first at the owner's request) and deployed with the canonical command: live `6d5e408`; crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; monitor ok; `/`, `/jobs`, `/sitemap.xml`, `/ads.txt` 200; `/admin/ads` redirects signed-out visitors (307); no ad tags on `/jobs` and no ad hosts in its CSP; `/ads.txt` empty. The first deploy run kept `7648c04` because the production build was not yet published; the rerun deployed.
+- Owner feedback: the Ads page was too technical. Redesigned (branch `ads/simple-ads-page`), same API and safeguards: a plain on/off status at the top; saved ads as cards (what it is, where it shows, on/off, remove) with no IDs or script addresses; adding an ad in three steps: choose "Code from an ad network" or "My own picture ad", paste the code (read automatically, confirmed in plain words such as "Monetag ad found: small floating ad in a corner of the screen"; the Social Bar/Popunder case is a yes/no question), then pick where it shows from small page drawings. Names fill themselves. Verification, ads.txt and the format rules sit under "Advanced: only if your ad network asks". Plain placement and format wording lives in `lib/ads-manager.js` (`PLACEMENTS`, `FORMATS[].plain`).
+
 ## 21 December 2026: #298 released; PR #299 closed; Advertising Manager replaces hardcoded Monetag (in review)
 
 - #298 (Phase 3.5 slice 2) merged at the verified head as `7648c04` (owner-approved; checks green) and deployed with the canonical command after the owner signed in to cPanel: live `7648c04`; crontab unchanged (both MZH lines); `sw.js` 0 `importScripts`; `runtime.previous` kept; monitor ok; public pages 200. On-push run #1084: no failures; Fursa lead check: 9 checked, 7 verified at the employer's own advert, 1 closed (lead archived), 1 different role, 21 needing a person.

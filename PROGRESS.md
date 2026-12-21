@@ -2,6 +2,11 @@
 
 Last updated: 21 December 2026
 
+## 21 December 2026: #303 released; Monetag site verification (in review)
+
+- #303 merged as `6a70b25` and deployed: live `6a70b25`; checks passed (crontab unchanged, both MZH lines, `sw.js` 0, monitor ok, pages 200). The Vignette tag (zone 12539800) is now in the HTML of `/` and `/jobs`, none on `/auth/signin` or `/account`.
+- Monetag still reported "Installation error": the site ajira.daraja.co.tz is "Not verified" in Monetag, and Ajira served no Monetag verification meta tag (the old hardcoded one went with #300; the Ads page field was empty). The owner pasted the whole `<meta>` line, which the field refused. Fix (branch `ads/monetag-meta-paste`): the field accepts the whole tag or only the code. Monetag's recommended "upload file" method is an `sw.js` that imports a push-notification service worker (5gvci.com); not used (push workers are refused, Roadmap Batch C; the post-deploy check requires `sw.js` without `importScripts`).
+
 ## 21 December 2026: #302 released; ad tags written into the page HTML (in review)
 
 - #302 (sponsored links) merged as `e660fe4` and deployed: live `e660fe4`; crontab unchanged (both MZH lines); `sw.js` 0; `runtime.previous` kept; monitor ok; public pages 200.

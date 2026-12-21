@@ -302,7 +302,7 @@ export function VerificationForm({ verification }) {
         <label className={styles.field}>
           <span>Monetag site code</span>
           <input className={styles.input} value={values.monetag} onChange={(event) => setValues({ ...values, monetag: event.target.value })} />
-          <span className={styles.help}>Only if Monetag asks you to confirm your site: paste the code from its meta tag.</span>
+          <span className={styles.help}>Paste the line Monetag shows under Verification → Insert code. Do not use Monetag&apos;s file (sw.js) method: it installs push notifications, which Daraja does not allow.</span>
         </label>
       </div>
       <div className={styles.formActions}>

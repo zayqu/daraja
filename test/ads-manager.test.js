@@ -138,6 +138,8 @@ test("site verification and ads.txt accept only their real shapes", () => {
   assert.ok(ads.validateVerification({ monetag: '"><script>' }).error);
   assert.deepEqual(ads.validateVerification({ adsenseAccount: "ca-pub-5101856964689063", monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" }).verification, { monetag: "24ec21c9a26eaee13c92a0b60e24c6c8" });
   assert.deepEqual(ads.defaultAdsConfig().adsTxt, []);
+  // The whole tag Monetag shows is accepted too.
+  assert.deepEqual(ads.validateVerification({ monetag: '<meta name="monetag" content="2d2764cd08aac0394490f81fbab8059d">' }).verification, { monetag: "2d2764cd08aac0394490f81fbab8059d" });
   assert.deepEqual(ads.validateAdsTxt("google.com, pub-5101856964689063, DIRECT, f08c47fec0942fa0\n# comment\nadsterra.com, 12345, DIRECT").adsTxt.length, 3);
   assert.ok(ads.validateAdsTxt("<script>alert(1)</script>").error);
 });

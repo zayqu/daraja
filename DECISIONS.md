@@ -822,3 +822,36 @@ opportunities, entrepreneurship and youth development programmes.
 - Existing security safeguards, production approvals and the zero-additional-
   cost policy apply unchanged.
 
+## D-048 - Advertising Manager replaces hardcoded ad networks
+
+**Status:** accepted (owner instruction, 21 December 2026). Supersedes the
+hardcoding parts of D-032 and D-036 (zone IDs, script hosts, the Monetag meta
+tag and the CSP domain list in code); their format rules stay.
+
+- Every ad network, ad and placement is configured on `/admin/ads` and stored
+  in the existing `SiteSetting` table (`ads.manager`); no migration. Nothing
+  about a network is written in code. Defaults: everything off; the existing
+  AdSense account meta tag and ads.txt line are kept so verification and the
+  production watchdog keep working.
+- The administrator pastes a network's code. `lib/ads-manager.js` reads only
+  known values from it (publisher ID, slot, zone, key, script address) and
+  Daraja builds the tag itself; the pasted code is never stored or run.
+  Supported: Google AdSense (Auto ads, display units), Monetag (In-Page Push,
+  Vignette), Adsterra (Banner, Native Banner, Social Bar), image ads from
+  direct advertisers or Daraja promotions. Refused: pop-unders, on-click,
+  push-notification service workers, redirects, interstitials, unknown code.
+- Placements: whole site (self-placing formats, all public pages or job pages
+  only), home page after the newest jobs, jobs list below the results, job page
+  after the job details. Never on sensitive pages (`lib/sensitive-pages.js`).
+- Each ad starts off; a global switch turns all ads off. The Content Security
+  Policy is built per request by `proxy.js` from the ads switched on: while ads
+  are off it allows no ad network; on sensitive pages never.
+- In-content network ads (Adsterra Banner and Native Banner) run in a sandboxed
+  iframe on Daraja's own address (`/ads/frame/<id>`) without same-origin access,
+  with a policy allowing only that ad's network. Google ads run in the page
+  (AdSense does not allow framing) and load only after privacy consent. Other
+  networks load for every visitor, as D-032 decided for Monetag; the privacy
+  policy says so.
+- An Adsterra Social Bar and Popunder share the same code shape; the
+  administrator must confirm the format, and Popunders are not allowed.
+

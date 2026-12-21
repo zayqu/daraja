@@ -48,7 +48,9 @@ Direction: D-047 (inclusive opportunity platform). One step per pull request, ea
 
 Designed for reuse by future opportunity types (scholarships, training, grants, financing, entrepreneurship, youth programmes) without building them now.
 
-### Batch C - Provider-independent Advertising Manager (not implemented yet)
+### Batch C - Provider-independent Advertising Manager (first release prepared, 21 Dec 2026; D-048)
+
+Status: `/admin/ads` with AdSense, Monetag, Adsterra and image ads, four placements, per-ad and global switches, verification codes, ads.txt, CSP built from enabled ads, isolated frames for in-content network ads; hardcoded Monetag removed. Later: more networks only from their official integration documentation.
 
 - One Advertising Manager, not hardcoded networks. Supports Monetag, Adsterra, AdSense (if approved later), other compatible networks, direct advertisers and internal Daraja promotions.
 - Admins configure approved integrations, publisher IDs, zone IDs, ad codes, placements and activation without changing source code.

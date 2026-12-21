@@ -33,7 +33,6 @@ jobs:
       DATABASE_URL: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && secrets.DATABASE_URL || 'postgresql://127.0.0.1:5432/daraja_ci_unavailable' }}
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: G-89Q157X930
-      NEXT_PUBLIC_GOOGLE_ADSENSE_CLIENT: ca-pub-5101856964689063
       NEXT_PUBLIC_SITE_ORIGIN: ${{ vars.NEXT_PUBLIC_SITE_ORIGIN || 'https://ajira.daraja.co.tz' }}
       NEXT_PUBLIC_WHATSAPP_CHANNEL_URL: ${{ vars.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL || 'https://whatsapp.com/channel/0029Vanw1OQ1CYoYdxl32g3V' }}
       NEXT_PUBLIC_COOKIE_DOMAIN: ${{ vars.NEXT_PUBLIC_COOKIE_DOMAIN || '.ajira.daraja.co.tz' }}

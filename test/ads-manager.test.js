@@ -162,6 +162,24 @@ test("every placement used on a page exists, and the job-page scope works", asyn
     assert.match(read(file), new RegExp(`<AdPlacement name="${name}" />`));
     assert.ok(ads.PLACEMENTS[name], name);
   }
-  const placement = read("components", "AdPlacement.js");
-  assert.match(placement, /if \(unit\.pages !== "jobs"\) return true;\s*return pathname === "\/jobs" \|\| pathname\.startsWith\("\/jobs\/"\);/);
+  const { adInScope } = await import("../lib/ad-scope.js");
+  assert.equal(adInScope({ pages: "jobs" }, "/jobs"), true);
+  assert.equal(adInScope({ pages: "jobs" }, "/jobs/abc"), true);
+  assert.equal(adInScope({ pages: "jobs" }, "/jobsfoo"), false);
+  assert.equal(adInScope({ pages: "jobs" }, "/"), false);
+  assert.equal(adInScope({ pages: "all" }, "/"), true);
+});
+
+test("self-placing ads are written into the page HTML, never on sensitive pages, never twice", () => {
+  // Ad networks' installation checks read the page source (Monetag, Dec 2026).
+  const proxy = read("proxy.js");
+  assert.match(proxy, /requestHeaders\.set\("x-daraja-path", `\$\{pathname\}\$\{search\}`\)/);
+  assert.match(proxy, /NextResponse\.next\(\{ request: \{ headers: requestHeaders \} \}\)/);
+  const layout = read("app", "layout.js");
+  assert.match(layout, /pagePath && !isSensitivePage\(pagePath, pageQuery \? `\?\$\{pageQuery\}` : ""\)/);
+  assert.match(layout, /unit\.mode === "page" && !unit\.consent && adInScope\(unit, pagePath\)/);
+  assert.match(layout, /<script key=\{unit\.id\} async src=\{unit\.params\.src\} data-zone=\{unit\.params\.zone \|\| undefined\} data-cfasync="false" data-daraja-ad=\{unit\.id\} \/>/);
+  const privacy = read("components", "PrivacyControls.js");
+  assert.match(privacy, /inHtml && !inHtml\.includes\(unit\.id\)/);
+  assert.match(privacy, /if \(ids\.length\) window\[THIRD_PARTY_FLAG\] = true;/);
 });

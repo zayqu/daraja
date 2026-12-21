@@ -855,6 +855,11 @@ tag and the CSP domain list in code); their format rules stay.
   iframe on Daraja's own address (`/ads/frame/<id>`) without same-origin access,
   with a policy allowing only that ad's network. Networks load for every
   visitor, as D-032 decided for Monetag; the privacy policy says so.
+- Sponsored links (owner decision, 21 December 2026): a network's direct link
+  (for example a Monetag Direct Link) may appear only as a text link labelled
+  "Sponsored", in the in-page spots, opening in a new tab with
+  rel="sponsored". It is never automatic, never floating and may not be worded
+  as jobs or vacancies, so job seekers are not misled.
 - An Adsterra Social Bar and Popunder share the same code shape; the
   administrator must confirm the format, and Popunders are not allowed.
 

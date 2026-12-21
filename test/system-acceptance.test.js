@@ -768,3 +768,80 @@ test("only postings on supported platforms are ever looked up, at the platform's
   assert.equal(postingTarget("https://boards.greenhouse.io/acme?gh_jid=456").url, "https://boards-api.greenhouse.io/v1/boards/acme/jobs/456?content=true");
   assert.equal(postingTarget("https://jobs.smartrecruiters.com/AcmeGroup/744000001").url, "https://api.smartrecruiters.com/v1/companies/AcmeGroup/postings/744000001");
 });
+
+// ---- Phase 3.5 slice 2: Oracle postings and employer websites ----
+const { structuredPosting, websiteTarget } = require("../scraper/lib/lead-verification");
+
+function oraclePosting(overrides = {}) {
+  // Shape of a live Candidate Experience answer (16 Dec 2026), trimmed.
+  return { count: 1, items: [{ Id: "243613", Title: "Senior Learning & Development Officer - Technology", PrimaryLocation: "Shinyanga, Tanzania, United Republic of", PrimaryLocationCountry: "TZ", ExternalPostedStartDate: "2026-12-15T12:38:01+00:00", ExternalPostedEndDate: "2099-12-30T00:00:00+00:00", ExternalDescriptionStr: "<p>Design and deliver technical training for mine maintenance and processing teams, track competence and report progress to the learning manager every month.</p>", JobSchedule: "Full time", LegalEmployer: "Barrick Tanzania", secondaryLocations: [], ...overrides }] };
+}
+const DANGOTE_PAGE = (validThrough = "Wed Mar 31 21:00:00 UTC 2099", title = "Vulcanizer / Tyre Technician") => `<html><head><title>${title} Job Details | Dangote Industries Limited</title></head><body><div itemscope itemtype="http://schema.org/JobPosting"><h1 itemprop="title">${title}</h1><span itemprop="hiringOrganization">Dangote Industries Limited</span><div itemprop="jobLocation" itemscope><div itemprop="address" itemscope><meta itemprop="addressLocality" content="Mtwara Plant Tanzania"><meta itemprop="addressCountry" content="TZ"></div></div><meta itemprop="datePosted" content="Thu Dec 10 00:00:00 UTC 2026"><meta itemprop="validThrough" content="${validThrough}"><div itemprop="description"><p>Dangote Cement Limited, Tanzania, seeks qualified tyre technicians to inspect, repair and fit heavy-truck tyres at the Mtwara plant workshop.</p></div></div></body></html>`;
+
+test("leads naming Oracle and SmartRecruiters postings, or an employer's own job page, are checked automatically", async () => {
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("learning-officer-job-vacancy-at-barrick", "Senior Learning & Development Officer – Technology", "Barrick Tanzania", "Shinyanga, Tanzania", "https://ehkn.fa.ca2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/243613"),
+    fursa.item("vulcanizer-job-vacancy-at-dangote", "Vulcanizer / Tyre Technician", "Dangote Cement", "Mtwara, Tanzania", "https://careers.dangote.com/job/Mtwara-Plant-Tanzania-Vulcanizer-Tyre-Technician-Mtwa/1379796157/"),
+    fursa.item("cash-consultant-job-vacancy-at-stanbic", "Cash Consultant – Kariakoo Branch", "Stanbic Bank", "Dar es Salaam, Tanzania", "https://jobs.smartrecruiters.com/StandardBankGroup/744000163156549-cash-consultant-kariakoo-branch"),
+  ];
+  const { fetchFn, asked } = platformAnswers({
+    "recruitingCEJobRequisitionDetails": oraclePosting(),
+    "careers.dangote.com": DANGOTE_PAGE(),
+    "/StandardBankGroup/postings/744000163156549": { active: false },
+  });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual({ verified: check.verified, closed: check.closed }, { verified: 2, closed: 1 });
+  assert.ok(asked.includes("https://api.smartrecruiters.com/v1/companies/StandardBankGroup/postings/744000163156549"), "a slugged link is read by its id");
+  const byTitle = Object.fromEntries(prisma.rows.map((row) => [row.title, row]));
+  const oracleLead = byTitle["Senior Learning & Development Officer - Technology"];
+  assert.ok(oracleLead, "the employer's own title");
+  assert.equal(new Date(oracleLead.deadline).toISOString(), "2099-12-30T00:00:00.000Z", "Oracle's stated closing time, exactly");
+  assert.equal(oracleLead.applicationUrl, "https://ehkn.fa.ca2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/243613");
+  const websiteLead = byTitle["Vulcanizer / Tyre Technician"];
+  assert.equal(new Date(websiteLead.deadline).toISOString(), "2099-03-31T21:00:00.000Z", "the page's stated time and zone, exactly");
+  assert.equal(websiteLead.company, "Dangote Industries Limited");
+  for (const lead of [oracleLead, websiteLead]) {
+    assert.doesNotMatch(lead.moderationNote || "", /secondary discovery lead/);
+    assert.ok(whereIs(lead).includes("needsReview"), "a person still confirms");
+  }
+  const closed = prisma.rows.find((row) => /Cash Consultant/.test(row.title));
+  assert.deepEqual(whereIs(closed), ["archived"]);
+});
+
+test("an employer page proves a lead only with a matching structured advert; closed adverts close the lead", async () => {
+  const prisma = createMemoryPrisma();
+  const fursa = feedSite();
+  fursa.items = [
+    fursa.item("vulcanizer-job-vacancy-at-dangote", "Vulcanizer / Tyre Technician", "Dangote Cement", "Mtwara, Tanzania", "https://careers.dangote.com/job/a/1/"),
+    fursa.item("welder-job-vacancy-at-acme", "Welder", "Acme Engineering", "Arusha, Tanzania", "https://acme.co.tz/careers/welder"),
+    fursa.item("storekeeper-job-vacancy-at-other", "Storekeeper", "Kilimo Traders", "Moshi, Tanzania", "https://kilimotraders.co.tz/jobs/storekeeper"),
+    fursa.item("driver-job-vacancy-at-bigco", "Driver", "BigCo Tanzania", "Dodoma, Tanzania", "https://bigco.co.tz/jobs/driver"),
+    fursa.item("loader-job-vacancy-at-board", "Loader", "Some Company", "Dar es Salaam, Tanzania", "https://www.brightermonday.co.tz/job/loader"),
+    fursa.item("cleaner-job-vacancy-at-hotel", "Cleaner", "Hotel Ltd", "Arusha, Tanzania", "https://wa.link/abc123"),
+  ];
+  const { fetchFn, asked } = platformAnswers({
+    "careers.dangote.com": DANGOTE_PAGE("Wed Mar 31 21:00:00 UTC 2026"),
+    "acme.co.tz": "<html><body><h1>Welder</h1><p>Send your CV to jobs@acme.co.tz</p></body></html>",
+    "kilimotraders.co.tz": `<html><body><script type="application/ld+json">{"@type":"JobPosting","title":"Storekeeper","hiringOrganization":{"name":"Another Firm Ltd"},"validThrough":"2099-01-01","jobLocation":{"address":{"addressCountry":"TZ"}}}</script></body></html>`,
+    "bigco.co.tz": "<html><body><h1>Driver</h1><p>This position has been filled. We are no longer accepting applications.</p></body></html>",
+  });
+  const { check } = await runDiscovery(prisma, fursa, fetchFn);
+  assert.deepEqual({ verified: check.verified, closed: check.closed, mismatch: check.mismatch, unsupported: check.unsupported },
+    { verified: 0, closed: 2, mismatch: 1, unsupported: 3 });
+  assert.ok(!asked.some((url) => /brightermonday|wa\.link/.test(url)), "job boards and messaging links are never fetched");
+  const view = (title) => whereIs(prisma.rows.find((row) => row.title === title));
+  assert.deepEqual(view("Vulcanizer / Tyre Technician"), ["archived"], "past validThrough");
+  assert.deepEqual(view("Driver"), ["archived"], "the page says it is closed");
+  for (const title of ["Welder", "Storekeeper", "Loader", "Cleaner"]) assert.ok(view(title).includes("needsReview"), `${title} waits for a person`);
+});
+
+test("structured adverts are read from JSON-LD or microdata, and only independent https pages are candidates", () => {
+  assert.equal(structuredPosting(DANGOTE_PAGE()).validThrough, "Wed Mar 31 21:00:00 UTC 2099");
+  assert.equal(structuredPosting("<html><body><h1>Welder</h1></body></html>"), null);
+  assert.equal(websiteTarget("https://careers.dangote.com/job/x/1/"), "https://careers.dangote.com/job/x/1/");
+  for (const link of ["http://acme.co.tz/job", "https://www.brightermonday.co.tz/job/x", "https://apply.workable.com/acme/j/1", "https://wa.link/x", "https://www.facebook.com/acme/posts/1", "mailto:jobs@acme.co.tz"]) {
+    assert.equal(websiteTarget(link), null, link);
+  }
+});

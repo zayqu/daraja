@@ -55,6 +55,14 @@ function ImageUnit({ unit }) {
   );
 }
 
+function SponsoredLink({ unit }) {
+  return (
+    <a className="ad-link" href={unit.params.link} target="_blank" rel="sponsored noopener noreferrer">
+      {unit.params.label} <span aria-hidden="true">↗</span>
+    </a>
+  );
+}
+
 export default function AdPlacement({ name }) {
   const plan = useContext(AdsContext);
   const units = plan.filter((unit) => unit.placement === name);
@@ -84,9 +92,10 @@ export default function AdPlacement({ name }) {
     <>
       {shown.map((unit) => (
         <aside key={unit.id} className="ad-placement" aria-label="Advertisement">
-          <span className="ad-label" aria-hidden="true">Advertisements</span>
+          <span className="ad-label" aria-hidden="true">{unit.format === "sponsored-link" ? "Sponsored" : "Advertisements"}</span>
           {unit.mode === "frame" ? <FramedUnit unit={unit} /> : null}
           {unit.format === "direct-image" ? <ImageUnit unit={unit} /> : null}
+          {unit.format === "sponsored-link" ? <SponsoredLink unit={unit} /> : null}
         </aside>
       ))}
     </>
